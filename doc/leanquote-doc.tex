@@ -280,12 +280,33 @@ where \meta{keyword} is one of \texttt{def}, \texttt{theorem}, \texttt{lemma}, \
 \texttt{public}, \texttt{private}, \texttt{protected},
 \texttt{noncomputable}, \texttt{partial}, \texttt{unsafe}, \texttt{nonrec}, \texttt{meta}.
 Attribute lines just above it are included, and so is the doc comment if \opt{doc} is set.
-In source-only mode, \verb|\leanquote{variable.P}| quotes a single-line
-\texttt{variable} command by the first name in its first binder, for example
-\verb|variable {P : Set Space}|. Similarly, \verb|\leanquote{instance.SetLike}| finds an anonymous
-instance with a simple binder list and target class \texttt{SetLike} on its first
-line. For exports or multiple instances of a class, name the instance in Lean.
 Named instances may also use \texttt{local}, \texttt{scoped}, or a priority annotation.
+
+\paragraph{Context commands.}
+Use \verb|\leanquote{variable.Q}| or \verb|\leanquote{variable.h}| to quote
+the whole command \verb|variable {P Q : Set Space} (h : P = Q)|, even across
+lines. A named class binder such as \verb|[inst : C P]| gives \texttt{variable.inst},
+and \verb|[C P]| gives \texttt{variable.C}. Other examples include
+\verb|\leanquote{universe.u,open.Set,include.M,omit.N}|. Each name in these
+commands works, including \texttt{open.Topology} for \texttt{open scoped Topology}.
+Use \texttt{instance.SetLike} for an anonymous instance with simple binders and
+an unqualified target class \texttt{SetLike}. Use \texttt{notation.foo} for
+\verb|local notation "foo" => ...|. This also works for single literals in
+scoped notation and infix, prefix and postfix commands. A separate line ending
+in \texttt{in} stays with the following declaration for \texttt{open},
+\texttt{open scoped}, \texttt{include}, \texttt{omit} and \texttt{set\_option}.
+
+\paragraph{Labels and regions.}
+Put \verb|-- leanquote: demo| before a command such as an anonymous
+\texttt{example}, then use \verb|\leanquote{demo}|. To quote several commands,
+put \verb|-- leanquote-begin: setup| and \verb|-- leanquote-end: setup|
+around them and use \verb|\leanquote{setup}|. Start markers and commands in
+column one. Indent continuations. Marker lines are omitted and regions cannot
+nest. Namespace qualification works for these names too. Ordinary declarations
+take precedence. Context and labeled selections use the embedded source when
+reading an export and carry no declaration-level axiom data.
+
+\paragraph{Command boundaries.}
 Nested comments and literals are skipped when recognizing declarations. Bracketed terms,
 including syntax quotations, stay within their enclosing declaration.
 The import block contains only header commands, with comments omitted and spacing normalized.
@@ -328,6 +349,8 @@ Mark & Meaning \\
 \textsc{extra axioms} & the declaration depends on axioms beyond \texttt{propext},
   \texttt{Classical.choice} and \texttt{Quot.sound}, for instance through \texttt{native\_decide}
   (needs an export) \\
+\textsc{source only} & the quote includes a context command, label or region
+  without declaration-level axiom information \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -524,8 +547,10 @@ authors on presenting the formal statements of machine-checked results to human 
 \setlength{\parsep}{0pt}
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
-  \opt{fielddoc} (both default to true) and source-only lookup of variables
-  by first name and anonymous instances by class. Expand the Unicode table and add \cs{leanquoteaddunicode}.
+  \opt{fielddoc} (both default to true). Quote context commands, anonymous
+  instances, notation, labeled commands and regions from sources and export
+  snapshots. Preserve declaration prefixes and mark source snippets.
+  Expand the Unicode table and add \cs{leanquoteaddunicode}.
   Correct whitespace handling before Unicode symbols. Respect existing math
   fonts and use upright comments by default.
 \item[0.20 (2026-12-17)] Bundled Lean logo with \opt{logo=lean}.

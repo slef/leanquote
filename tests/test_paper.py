@@ -121,9 +121,9 @@ end Demo
         self.assertEqual(snippets, source.splitlines()[1:5])
         self.assertNotIn("ambiguous", log)
 
-    def test_source_variable_alias_requires_first_bound_name(self):
-        source = "variable [Inhabited Space]\nvariable (x y : Nat)\nvariable {P :\n  Set Space}\n"
-        for name in ("Inhabited", "y", "P"):
+    def test_source_variable_alias_excludes_types(self):
+        source = "variable [inst : Inhabited Space]\nvariable (f : (y : Nat) → Nat)\n"
+        for name in ("Inhabited", "y"):
             with self.subTest(name=name):
                 _, log = self.compile_tex({"A.lean": source},
                     r"\leanquote[file=A.lean,verify=false]{variable." + name + "}", success=False)

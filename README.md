@@ -71,15 +71,52 @@ remain ordinary declaration lookups.
 Each LaTeX run indexes each file once. If you regenerate Lean sources, exports,
 or build artifacts during a run, rerun LaTeX to pick up the changes.
 
-In source-only mode, `\leanquote{variable.P}` quotes `variable {P : Set Space}`.
-Use the first name in the first binder to quote the whole single-line command.
+### Quoting context and custom snippets
 
-In source-only mode, use `\leanquote{instance.SetLike}` for an anonymous
-`instance {P : Set Space} : SetLike (Facet P) Space := ...`. The binders and
-unqualified class name must fit on the first line, with no nested binders.
-For exports, complex headers, or several instances of the same class, give
-the instance a name in Lean, e.g. `instance facetSetLike {P : Set Space} : ...`,
-then use `\leanquote{facetSetLike}`.
+Each lookup below quotes the whole command, including continuation lines.
+You can combine names, as in `\leanquote{universe.u,open.Set,variable.P}`.
+
+| Lean command | Names for `\leanquote` |
+|---|---|
+| `variable {P Q : Set Space} (h : P ⊆ Q)` | `variable.P`, `variable.Q`, `variable.h` |
+| `variable [inst : Inhabited α] [C α]` | `variable.inst`, `variable.C` |
+| `universe u v` | `universe.u`, `universe.v` |
+| `open Set Real` or `open scoped Topology` | `open.Set`, `open.Real` or `open.Topology` |
+| `include M N` or `omit M N` | `include.M`, `include.N` or `omit.M`, `omit.N` |
+| `instance {P : Set Space} : SetLike (Facet P) Space := ...` | `instance.SetLike` |
+| `local notation "𝓟" => ...` or `infixl:65 " ⊕ " => ...` | `notation.𝓟` or `notation.⊕` |
+
+Qualify names with the enclosing namespace, e.g. `Demo.variable.P`, to
+disambiguate. Ordinary declarations take precedence. Anonymous instances need
+simple binders and an unqualified target class. Notation lookup supports a
+single quoted literal for `notation`, `infix`, `infixl`, `infixr`, `prefix` and
+`postfix`, including `local` and `scoped` forms.
+
+A standalone `open … in`, `open scoped … in`, `include … in`, `omit … in` or
+`set_option … in` line stays with the declaration that follows it.
+
+For other syntax or repeated names, label the next command or a region in Lean.
+Put markers and command starts in column one and indent continuation lines.
+Regions cannot nest. Marker lines are omitted.
+
+```lean
+-- leanquote-begin: setup
+open Set
+variable {P : Set Space}
+-- leanquote-end: setup
+
+-- leanquote: motivatingExample
+example (n : Nat) : n + 0 = n := by
+  simp
+```
+
+Use `\leanquote{setup}` or `\leanquote{motivatingExample}`. With an export,
+these selections and context names use the embedded source snapshot. With
+verification enabled, a quote containing any such snippet gets a **SOURCE ONLY**
+mark unless a stronger warning applies. Use the ordinary declaration name for
+exported axiom information and prepared theorem statements.
+
+### Declaration lookup and verification
 
 `doc` controls the leading declaration comment. `fielddoc=false` also lets
 you omit indented `/-- ... -/` comments on their own lines inside declarations,
@@ -108,6 +145,8 @@ shell escape:
   - **SORRY IN FILE**: Lake's build log reports a `sorry` in the file (without an export);
   - **EXTRA AXIOMS**: the declaration depends on axioms beyond `propext`, `Classical.choice`,
     `Quot.sound`, e.g. via `native_decide` (needs an export).
+  - **SOURCE ONLY** means the quote includes a context command, label or region
+    without declaration-level axiom information.
 
   When a compiled file is available, its timestamp is compared with the source. A current v2/v3
   export also checks axiom dependencies against its recorded Lake build fingerprint; rebuilding
