@@ -18,8 +18,8 @@ trap 'rm -rf "$stage"' 0
 trap 'exit 1' 1 2 3 15
 package=$stage/leanquote
 mkdir -p "$package/latex" "$package/doc" "$package/example/TranslationTiling" "$package/lean"
-cp README.md LICENSE leanquote-export make-ctan.sh "$package/"
-cp latex/leanquote.sty "$package/latex/"
+cp README.md LICENSE LICENSE-Apache-2.0.txt leanquote-export make-ctan.sh "$package/"
+cp latex/leanquote.sty latex/leanquote-logo.svg latex/leanquote-logo.pdf "$package/latex/"
 cp doc/leanquote-doc.tex doc/leanquote-doc.pdf "$package/doc/"
 cp example/example.tex example/Abstract.leanquote "$package/example/"
 cp example/TranslationTiling/Abstract.lean "$package/example/TranslationTiling/"

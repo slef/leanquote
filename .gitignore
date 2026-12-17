@@ -2,6 +2,7 @@
 *.log
 *.out
 *.pdf
+!latex/leanquote-logo.pdf
 *-leanquote-*.lean
 .DS_Store
 build/

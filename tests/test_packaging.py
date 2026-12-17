@@ -17,8 +17,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = os.environ.get("LEANQUOTE_TEX_ENGINE", "pdflatex")
 SOURCES = (
-    "README.md", "LICENSE", "leanquote-export", "make-ctan.sh",
-    "latex/leanquote.sty", "doc/leanquote-doc.tex", "example/example.tex",
+    "README.md", "LICENSE", "LICENSE-Apache-2.0.txt", "leanquote-export", "make-ctan.sh",
+    "latex/leanquote.sty", "latex/leanquote-logo.svg", "latex/leanquote-logo.pdf",
+    "doc/leanquote-doc.tex", "example/example.tex",
     "example/Abstract.leanquote", "example/TranslationTiling/Abstract.lean",
     "lean/LeanQuoteExport.lean",
 )
@@ -35,7 +36,7 @@ class PackagingTests(unittest.TestCase):
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)
             destination.chmod(0o600)
-        # Deliberately omit any prebuilt PDF, even if one exists in the checkout.
+        # Deliberately omit the prebuilt manual, even if one exists in the checkout.
         self.assertFalse((self.source / "doc/leanquote-doc.pdf").exists())
         self.sentinels = [self.source / name for name in (
             "build/unrelated/nested/sentinel", "build/leanquote/keep-me",
@@ -151,6 +152,7 @@ class PackagingTests(unittest.TestCase):
         environment = dict(self.environment, TEXINPUTS="../latex:")
         self.command([ENGINE, "-halt-on-error", "-interaction=nonstopmode", "example.tex"],
                      cwd=package / "example", environment=environment)
+        self.assertIn(b"leanquote-logo.pdf", (package / "example/example.log").read_bytes())
         self.assertTrue((package / "example/example.pdf").read_bytes().startswith(b"%PDF-"))
 
 

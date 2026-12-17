@@ -20,7 +20,7 @@
 \title{The \textsf{leanquote} package\\[0.3em]
   \large Quote Lean declarations in \LaTeX{} by name}
 \author{Stefan Langerman \and Erik D. Demaine}
-\date{Version 0.19, 2026-10-27\\\url{https://github.com/slef/leanquote}}
+\date{Version 0.20, 2026-12-17\\\url{https://github.com/slef/leanquote}}
 
 \begin{document}
 \sloppy
@@ -56,7 +56,8 @@ unusual layouts need the optional exporter (Section~\ref{sec:export}).
 \section{Usage}
 
 Put \texttt{latex/leanquote.sty} where \LaTeX{} can find it, for example beside your
-paper's \texttt{.tex} file or in \texttt{TEXINPUTS}, then load it as follows.
+paper's \texttt{.tex} file or in \texttt{TEXINPUTS}.
+For the optional Lean logo, put \texttt{latex/leanquote-logo.pdf} there too.
 No shell escape is needed, and \LaTeX{} does not run Lean.
 
 \begin{latexsrc}
@@ -159,7 +160,7 @@ Option & Default & Meaning \\
 \opt{box} & true & put the listing in a light frame (\texttt{leanquotebox}) \\
 \opt{boxback} & \texttt{black!3} & background color of the box \\
 \opt{boxframe} & \texttt{black!45} & border color of the box and logo outline \\
-\opt{logo=}\meta{file} & none & image in the frame's top-right corner \\
+\opt{logo=}\meta{file} & none & \opt{logo=lean} for the bundled Lean logo or a filename for a custom image \\
 \opt{style=}\meta{name} & \texttt{leanquote} & listings style used for the code \\
 \opt{basicstyle} & from style & font commands for the code; overrides the selected style's font \\
 \opt{stringstyle} & from style & font and color commands for string and character literals \\
@@ -201,14 +202,20 @@ Both accept \textsf{xcolor} names and expressions such as \opt{blue!3}:
 \noindent The frame color also applies to the logo outline. Verification badges
 retain their red background.
 
-\paragraph{The logo.} With \opt{logo=}\meta{file}, the image appears in the top-right corner of
-each box, followed by \cs{leanquotelogomark}, a small ``TM'' in the blue of the Lean logo.
-The Lean trademark policy (\url{https://lean-lang.org/trademark-policy}) asks that the Lean logo
-always be accompanied by a trademark symbol; for other logos, redefine
-\cs{leanquotelogomark} as empty with
-\verb|\renewcommand{\leanquotelogomark}{}|. The Lean logo is not included in the package.
-\cs{leanquotetrademark} prints the notice ``\leanquotetrademark'' Give it once in the paper,
-for example in the acknowledgments.
+\paragraph{The logo.} Set \verb|\leanquotesetup{logo=lean}| to show the official Lean logo
+in the top-right corner of each box, or enable it for one quote as follows.
+\begin{latexsrc}
+\leanquote[logo=lean]{Point}
+\end{latexsrc}
+\leanquote[logo=lean]{Point}
+\noindent When using the Lean logo, include \cs{leanquotetrademark} once per paper,
+for example in the acknowledgments. It prints the notice shown in this manual's
+acknowledgments. On November~5, 2026, Lean FRO approved this use without a trademark
+symbol on each box. For other uses, see the
+\href{https://lean-lang.org/trademark-policy/}{Lean trademark policy}.
+
+Use \opt{logo=}\meta{file} for a custom image or \opt{logo=} to turn off a logo set earlier.
+The command \cs{leanquotelogomark} follows the image and is empty by default.
 
 \paragraph{Syntax highlighting.} The \texttt{leanquote} style colors four classes of words: keywords and commands
 (\texttt{def}, \texttt{theorem}, \texttt{fun}, \texttt{by}, \dots) in blue; sorts and the
@@ -420,9 +427,11 @@ whitespace inside axiom names, and bare carriage returns in source. LF and CRLF 
 \section{Publishing: arXiv, CI, Overleaf}\label{sec:publishing}
 
 ArXiv.org compiles the \LaTeX{} source itself, and so do continuous-integration builds and online
-editors such as Overleaf, usually without a Lean build. There, the \texttt{.lean} files are
-read as usual (include them, and \texttt{leanquote.sty}, in the upload). Without compiled
-files or exports, the default \opt{verify=auto} does not mark quotes \textsc{unverified}:
+editors such as Overleaf, usually without a Lean build.
+Include the \texttt{.lean} files and \texttt{leanquote.sty} in the upload.
+If you use \opt{logo=lean}, include \texttt{leanquote-logo.pdf} alongside \texttt{leanquote.sty}.
+
+Without compiled files or exports, the default \opt{verify=auto} does not mark quotes \textsc{unverified}:
 those builds cannot check the local Lean build. Portable exports can still report
 \textsc{uses sorry} or \textsc{extra axioms} from their recorded axiom lists.
 Check where Lean is built:
@@ -484,9 +493,18 @@ the Lean Zulip by Eric Wieser in 2022
 The package and this documentation were produced with the help of Claude Opus~5.5
 (Anthropic) and GPT~6.1 Sol (OpenAI), working under the authors' direction.
 
+\leanquotetrademark
+
 \section{License and history}
 
-\textsf{leanquote} is released under the MIT License. It grew out of a position paper by the
+The code and documentation of \textsf{leanquote} are released under the MIT License.
+The Lean logo SVG and its PDF rendering are distributed under the Apache License~2.0.
+The SVG comes unchanged from
+\href{https://github.com/leanprover/verso-web-components/blob/d0bd96e80092f443bf79bbfea64f4ef7f02b237d/static/svg/lean-logo-main.svg}{\texttt{leanprover/verso-web-components}}.
+The PDF uses a black stroke of width~6 and no fill. Lean FRO separately approved
+bundling the logo with \textsf{leanquote}.
+
+The package grew out of a position paper by the
 authors on presenting the formal statements of machine-checked results to human readers.
 
 \begingroup
@@ -494,6 +512,8 @@ authors on presenting the formal statements of machine-checked results to human 
 \begin{description}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\item[0.20 (2026-12-17)] Bundled Lean logo with \opt{logo=lean}.
+  The default \cs{leanquotelogomark} is now empty.
 \item[0.19 (2026-10-27)] V3 exports with Lean-derived statement views and declaration kinds;
   conservative \LaTeX{} proof hiding preserves uncertain declarations and warns.
   Optional \verb|--no-statements| skips the frontend replay. Lean-aware highlighting for

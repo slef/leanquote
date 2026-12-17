@@ -8,11 +8,11 @@ Upload page: https://ctan.org/upload. Build the archive with `./make-ctan.sh`.
 | Maintainer | Stefan Langerman; Erik D. Demaine |
 | Email | (one maintainer's address) |
 | Suggested CTAN directory | /macros/latex/contrib/leanquote |
-| License | MIT License |
+| License | MIT for code and documentation, Apache-2.0 for the Lean logo SVG and PDF |
 | Home page | https://github.com/slef/leanquote |
 | Bug tracker | https://github.com/slef/leanquote/issues |
 | Repository | https://github.com/slef/leanquote |
-| Version | 0.19 2026-10-26 |
+| Version | 0.20 2026-12-17 |
 | Summary | Quote Lean 4 declarations in LaTeX by name |
 | Topics | listing, verbatim, proof (formal), maths (computer-assisted) |
 
@@ -30,4 +30,7 @@ Before uploading:
 - [x] prior-art check done (`PRIOR-ART.md`); related tools credited in the manual and README;
 - [x] choose the MIT License and include `LICENSE` in the archive;
 - [ ] read the manual once more;
-- [ ] Lean FRO's answer on bundling the logo (email drafted 2026-10-25).
+- [x] Lean FRO approved bundling the logo and recommending one trademark notice per paper (2026-11-05).
+- [x] Include the unmodified `verso-web-components` logo SVG, its PDF rendering and `LICENSE-Apache-2.0.txt`.
+- [ ] Mention Lean FRO's trademark permission in the notes to CTAN and flag `latex/leanquote-logo.pdf`
+  as a runtime file to install alongside `leanquote.sty`.

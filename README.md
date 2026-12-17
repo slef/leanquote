@@ -23,7 +23,8 @@ and can quote other Lean 4 files too; unusual layouts need the optional exporter
 
 ## Usage
 
-Put `latex/leanquote.sty` where LaTeX can find it (next to your paper, or in `TEXINPUTS`), then:
+Put `latex/leanquote.sty` where LaTeX can find it (next to your paper or in `TEXINPUTS`).
+For the optional Lean logo, put `latex/leanquote-logo.pdf` there too.
 
 ```latex
 \usepackage{leanquote}
@@ -102,7 +103,10 @@ shell escape:
 ### Publishing: arXiv, CI, Overleaf
 
 ArXiv.org, CI builds and online editors compile the LaTeX themselves, usually without building Lean.
-Include the `.lean` files and `leanquote.sty` in the upload. Without compiled files or exports,
+Include the `.lean` files and `leanquote.sty` in the upload. If you use `logo=lean`,
+include `leanquote-logo.pdf` alongside `leanquote.sty`.
+
+Without compiled files or exports,
 the default `verify=auto` does not mark quotes UNVERIFIED. Do the check where Lean is built:
 run `lake build`, compile the paper locally, check for leanquote warnings and UNVERIFIED marks,
 then upload. If CI builds Lean, use `verify=true` there to catch missing compiled files too.
@@ -166,7 +170,7 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `box` | true | put the listing in a light box (`leanquotebox`) |
 | `boxback=<color>` | `black!3` | background color of the box |
 | `boxframe=<color>` | `black!45` | border color of the box and logo outline |
-| `logo=<file>` | none | image in the box's top-right corner; see “Boxes and logos” below |
+| `logo=lean` or `logo=<file>` | none | bundled Lean logo or custom image in the box's top-right corner |
 | `style=<name>` | `leanquote` | listings style; the default handles common Lean Unicode on all three engines |
 | `basicstyle=<commands>` | from style | font commands for the code; overrides the selected listings style's font |
 | `stringstyle=<commands>` | from style | font/color commands for string and character literals; default `\color{leanquotestring}` |
@@ -208,11 +212,14 @@ affect only that quote, so no surrounding group is needed. These options apply t
 leanquote boxes; other tcolorboxes keep their own settings. `boxframe` also sets the
 logo outline color; verification badges retain their red background.
 
-Set `logo=<file>` to add an image at the top-right corner, followed by `\leanquotelogomark`,
-a small TM as required by the [Lean trademark policy](https://lean-lang.org/trademark-policy).
-The Lean logo is not included. When using it, put `\leanquotetrademark` once in the paper,
-for example in the acknowledgments. For other logos, remove the TM with
-`\renewcommand{\leanquotelogomark}{}`.
+Use `\leanquotesetup{logo=lean}` to show the official Lean logo in the top-right
+corner of each box. Include `\leanquotetrademark` once per paper, for example in
+the acknowledgments. It prints “Lean and the Lean logo are trademarks of Lean FRO.”
+On November 5, 2026, Lean FRO approved this use without a ™ on each box.
+For other uses, see the [Lean trademark policy](https://lean-lang.org/trademark-policy/).
+
+Use `logo=<file>` for a custom image or `logo=` to turn off a logo set earlier.
+The command `\leanquotelogomark` follows the image and is empty by default.
 
 ### Syntax highlighting and Unicode
 
@@ -280,13 +287,21 @@ v4.29.1, v4.31.0 and v4.35.0 (exporter).
 
 Download the manual PDF from [GitHub releases](https://github.com/slef/leanquote/releases),
 or find it at `doc/leanquote-doc.pdf` in the CTAN archive.
-Generated PDFs are distributed as build/release assets rather than tracked in Git.
+The manual PDF is a build artifact. The logo PDF is included in Git for use by LaTeX.
 
 ## Development and releases
 
 From a Git checkout or an extracted CTAN archive, `./make-ctan.sh` builds the manual
 from `doc/leanquote-doc.tex` and writes `leanquote.zip`. It requires a POSIX shell
 (Cygwin on Windows), pdfLaTeX, zip and unzip.
+
+The upstream SVG relies on the renderer to set the stroke and fill. To regenerate
+the bundled PDF with Inkscape 1.4.4, apply the style to the input stream only.
+
+```sh
+sed 's/<svg /<svg fill="none" stroke="#000" stroke-width="6" /' latex/leanquote-logo.svg |
+  SOURCE_DATE_EPOCH=1797465600 inkscape --pipe --export-area-page --export-filename=latex/leanquote-logo.pdf
+```
 
 From a Git checkout, run all regression tests with:
 
@@ -333,4 +348,11 @@ and GPT 6.1 Sol (OpenAI), working under the authors' direction.
 
 ## License
 
-MIT.
+The leanquote code and documentation use the [MIT License](LICENSE).
+
+The [Lean logo SVG](latex/leanquote-logo.svg) and its [PDF rendering](latex/leanquote-logo.pdf)
+use the [Apache License 2.0](LICENSE-Apache-2.0.txt). The SVG is an unmodified copy of
+[`lean-logo-main.svg` from `leanprover/verso-web-components`](https://github.com/leanprover/verso-web-components/blob/d0bd96e80092f443bf79bbfea64f4ef7f02b237d/static/svg/lean-logo-main.svg).
+The PDF uses a black stroke of width 6 and no fill.
+Lean FRO separately approved bundling the logo and using it as described in
+[Boxes and logos](#boxes-and-logos).

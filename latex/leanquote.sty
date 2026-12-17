@@ -21,7 +21,7 @@
 %
 % Copyright 2026 Stefan Langerman and Erik D. Demaine. MIT License.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{leanquote}{2026-10-27}{0.19}{Typeset Lean declarations by name}
+\ProvidesExplPackage{leanquote}{2026-12-17}{0.20}{Typeset Lean declarations by name}
 \RequirePackage{listings}
 \RequirePackage{xcolor}
 \RequirePackage{graphicx}
@@ -1835,14 +1835,10 @@
   }
 
 % ---------------------------------------------------------------- box
-% Printed after the logo image. The Lean trademark policy requires the Lean logo to be
-% accompanied by a small trademark symbol; redefine as empty for other logos.
+% Optional suffix for any logo. Lean FRO approved a single notice per paper
+% in place of a trademark symbol on each box (2026-11-05).
 \definecolor{leanquotelogoblue}{HTML}{386EE0}
-\cs_new:Npn \leanquotelogomark
-  {
-    \raisebox { \dimexpr 1.6ex - \height \relax }
-      { \scalebox{0.65} { \textcolor{leanquotelogoblue} { \fontsize{5}{5} \fontfamily{cmss} \selectfont TM } } }
-  }
+\cs_new:Npn \leanquotelogomark { }
 % \leanquotetrademark: the trademark notice, to be printed once per paper (e.g. in the
 % acknowledgments).
 \NewDocumentCommand \leanquotetrademark { }
@@ -1854,27 +1850,32 @@
   { \textcolor{white}{ \textsf{ \bfseries \scriptsize #1 } } }
 \cs_new:Npn \leanquotebadgetext #1
   { \textcolor{red!75!black}{ \textsf{ \bfseries \scriptsize #1 } } }
+\cs_new_protected:Npn \__leanquote_box_badge:n #1
+  {
+    \tl_if_empty:NF \l__leanquote_mark_tl
+      {
+        \node[anchor=north~east, inner~sep=3pt, fill=red!75!black, rounded~corners=2pt]
+          at (#1) { \leanquotebadge{\l__leanquote_mark_tl} } ;
+      }
+  }
+\cs_new_protected:Npn \__leanquote_logo:nn #1#2
+  {
+    \node[anchor=north~east, inner~sep=3pt, draw=\l_leanquote_boxframe_tl, fill=white,
+      line~width=0.5pt, rounded~corners=2pt] (leanquotelogo) at (frame.north~east)
+      { \includegraphics[height=#2]{#1} \leanquotelogomark } ;
+    \__leanquote_box_badge:n { [xshift=-3pt]leanquotelogo.north~west }
+  }
 \newtcolorbox{leanquotebox}{breakable, enhanced,
   colback=\l_leanquote_boxback_tl, colframe=\l_leanquote_boxframe_tl,
   boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=3pt, bottom=3pt,
   overlay~unbroken~and~first={
-    \file_if_exist:VTF \l_leanquote_logo_tl
+    \tl_set:Ne \l_leanquote_logo_tl { \l_leanquote_logo_tl }
+    \str_if_eq:VnTF \l_leanquote_logo_tl { lean }
+      { \__leanquote_logo:nn { leanquote-logo.pdf } { 1.65ex } }
       {
-        \node[anchor=north~east, inner~sep=3pt, draw=\l_leanquote_boxframe_tl, fill=white,
-          line~width=0.5pt, rounded~corners=2pt] (leanquotelogo) at (frame.north~east)
-          { \includegraphics[height=1.6ex]{\l_leanquote_logo_tl} \leanquotelogomark } ;
-        \tl_if_empty:NF \l__leanquote_mark_tl
-          {
-            \node[anchor=north~east, inner~sep=3pt, fill=red!75!black, rounded~corners=2pt]
-              at ([xshift=-3pt]leanquotelogo.north~west) { \leanquotebadge{\l__leanquote_mark_tl} } ;
-          }
-      }
-      {
-        \tl_if_empty:NF \l__leanquote_mark_tl
-          {
-            \node[anchor=north~east, inner~sep=3pt, fill=red!75!black, rounded~corners=2pt]
-              at (frame.north~east) { \leanquotebadge{\l__leanquote_mark_tl} } ;
-          }
+        \file_if_exist:VTF \l_leanquote_logo_tl
+          { \__leanquote_logo:nn { \l_leanquote_logo_tl } { 1.6ex } }
+          { \__leanquote_box_badge:n { frame.north~east } }
       }
   }}
 \ExplSyntaxOff

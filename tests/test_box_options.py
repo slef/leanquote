@@ -65,16 +65,40 @@ class BoxOptionsTests(TexTestCase):
         self.assertEqual(snippets, [FILES["A.lean"].strip()])
         self.assert_colors(output, [])
 
-    def test_logo_and_verification_badge_with_custom_colors(self):
-        # A placeholder image exercises the existing-file/logo branch without
-        # adding binary fixtures or requiring the Lean trademark image.
+    def test_logo_selection_and_suffix(self):
+        # Record the image choices. The extracted example uses the real PDF.
         _, output = self.compile_tex(FILES, r"""
-\leanquote[verify=true,logo=A.lean,boxback=blue!3,boxframe=blue!50]{value}
+\leanquote{value}
+\leanquotesetup{logo=\Logo}
+\def\Logo{lean}
+\leanquote{value}
+\leanquote[logo=]{value}
+\leanquote[box=false]{value}
+\leanquote[logo=A.lean]{value}
+\renewcommand{\leanquotelogomark}{\typeout{LEANQUOTE-SUFFIX}}
+\leanquote{value}
+\def\Logo{A.lean}
+\leanquote{value}
+""", preamble=PREAMBLE + r"""
+\typeout{LEANQUOTE-DEFAULT:[\leanquotelogomark]}
+\RenewDocumentCommand\includegraphics{O{} m}{\typeout{LEANQUOTE-IMAGE:#2}\rule{8mm}{3mm}}
+""")
+        self.assertIn("LEANQUOTE-DEFAULT:[]", output)
+        self.assertEqual(re.findall(r"LEANQUOTE-IMAGE:(\S+)", output),
+                         ["leanquote-logo.pdf", "A.lean"] * 2)
+        self.assertEqual(output.count("LEANQUOTE-SUFFIX"), 2)
+
+    def test_logo_and_verification_badge_with_custom_colors(self):
+        _, output = self.compile_tex(FILES, r"""
+\leanquotesetup{verify=true,boxback=blue!3,boxframe=blue!50}
+\leanquote{value}
+\leanquote[logo=lean]{value}
+\leanquote[logo=A.lean]{value}
 """, preamble=PREAMBLE + r"""
 \RenewDocumentCommand\includegraphics{O{} m}{\typeout{LEANQUOTE-LOGO}\rule{8mm}{3mm}}
 \let\OriginalBadge\leanquotebadge
 \renewcommand{\leanquotebadge}[1]{\typeout{LEANQUOTE-BOX-BADGE:#1}\OriginalBadge{#1}}
 """)
-        self.assert_colors(output, [BLUE])
-        self.assertIn("LEANQUOTE-LOGO", output)
-        self.assertIn("LEANQUOTE-BOX-BADGE:UNVERIFIED", output)
+        self.assert_colors(output, [BLUE] * 3)
+        self.assertEqual(output.count("LEANQUOTE-LOGO"), 2)
+        self.assertEqual(output.count("LEANQUOTE-BOX-BADGE:UNVERIFIED"), 3)

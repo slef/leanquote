@@ -1,0 +1,2 @@
+# Preserve line endings on check-in and checkout, even with core.autocrlf enabled.
+* -text
