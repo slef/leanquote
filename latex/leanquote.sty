@@ -164,7 +164,7 @@
 \int_new:N \l__leanquote_file_size_int
 \int_new:N \l__leanquote_file_offset_int
 \cs_generate_variant:Nn \str_set_convert:Nnnn { NVnn }
-\cs_generate_variant:Nn \seq_set_split_keep_spaces:Nnn { NeV }
+\cs_generate_variant:Nn \seq_set_split_keep_spaces:Nnn { NeV, NnV }
 \cs_new_protected:Npn \__leanquote_map_file:nn #1#2
   {
     \cs_set_protected:Npn \__leanquote_file_line:n ##1 {#2}
@@ -1122,6 +1122,24 @@
     \exp_args:NNV \tl_remove_all:Nn \l_tmpa_str \c_right_brace_str
     \int_add:Nn \l__leanquote_source_depth_int { \str_count:N \l_tmpa_str }
   }
+% Most code lines contain only ordinary spaces as whitespace. Fall back
+% to the full whitespace test for tabs and other control characters.
+\prg_new_protected_conditional:Npnn \__leanquote_blank: { F , TF }
+  {
+    \tl_if_blank:VTF \l__leanquote_code_str
+      { \prg_return_true: }
+      {
+        \str_set:Ne \l_tmpa_str { \tl_trim_spaces:V \l__leanquote_code_str }
+        \int_compare:nNnTF { \exp_args:Ne \__leanquote_charcode:n { \str_head:N \l_tmpa_str } } < {32}
+          {
+            \regex_match:nVTF { \A \s* \Z } \l__leanquote_code_str
+              { \prg_return_true: } { \prg_return_false: }
+          }
+          { \prg_return_false: }
+      }
+  }
+\regex_const:Nn \c__leanquote_continuation_regex
+  { \A ( \s | \| | (?:termination_by|decreasing_by|deriving|partial_fixpoint|monotonicity_by)(?:\s|\Z) ) }
 \cs_new_protected:Npn \__leanquote_src_inside:n #1
   {
     \bool_lazy_or:nnTF
@@ -1129,13 +1147,16 @@
       { \l__leanquote_source_nested_bool }
       { \__leanquote_src_continue:n {#1} }
       {
-        \regex_match:nVTF { \A \s* \Z } \l__leanquote_code_str
+        \__leanquote_blank:TF
           { \seq_put_right:Nn \l__leanquote_blank_seq {#1} \bool_set_true:N \l__leanquote_consumed_bool }
           {
             \bool_set_eq:NN \l__leanquote_consumed_bool \l__leanquote_continuation_bool
-            \regex_match:nnT
-              { \A ( \s | \| | (?:termination_by|decreasing_by|deriving|partial_fixpoint|monotonicity_by)(?:\s|\Z) ) } {#1}
+            \tl_if_head_is_space:nTF {#1}
               { \bool_set_true:N \l__leanquote_consumed_bool }
+              {
+                \regex_match:NnT \c__leanquote_continuation_regex {#1}
+                  { \bool_set_true:N \l__leanquote_consumed_bool }
+              }
             \bool_if:NTF \l__leanquote_consumed_bool
               { \__leanquote_src_continue:n {#1} }
               {
@@ -1162,6 +1183,15 @@
 \cs_new_protected:Npn \__leanquote_name_parts:NN #1#2
   {
     % Split at component boundaries, never at dots inside escaped identifiers.
+    \str_if_in:NnTF #1 {«}
+      { \__leanquote_escaped_parts:NN #1 #2 }
+      {
+        \seq_set_split_keep_spaces:NnV #2 {.} #1
+        \seq_reverse:N #2
+      }
+  }
+\cs_new_protected:Npn \__leanquote_escaped_parts:NN #1#2
+  {
     \regex_extract_all:nVN { « .*? » | [^.]+ } #1 \l__leanquote_parts_seq
     \seq_clear:N #2
     \seq_map_inline:Nn \l__leanquote_parts_seq
@@ -1261,11 +1291,15 @@
           }
       }
   }
+\cs_generate_variant:Nn \regex_extract_once:NnNTF { NV }
+\cs_generate_variant:Nn \regex_match:NnTF { NV }
+\regex_const:Nn \c__leanquote_namespace_regex
+  { \A namespace \s+ ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
+\regex_const:Nn \c__leanquote_section_regex
+  { \A (?: (?:@\[ expose \] \s*)? (?:(?:public|noncomputable|meta) \s+)* section | mutual ) (?:\s|\Z) }
 \cs_new_protected:Npn \__leanquote_scope:
   {
-    \regex_extract_once:nVNTF
-      { \A namespace \s+ ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
-      \l__leanquote_code_str \l__leanquote_decl_seq
+    \regex_extract_once:NVNTF \c__leanquote_namespace_regex \l__leanquote_code_str \l__leanquote_decl_seq
       {
         \seq_put_right:NV \l__leanquote_scope_seq \l__leanquote_namespace_str
         \str_set:Ne \l__leanquote_namespace_str
@@ -1275,9 +1309,7 @@
           }
       }
       {
-        \regex_match:nVTF
-          { \A (?: (?:@\[ expose \] \s*)? (?:(?:public|noncomputable|meta) \s+)* section | mutual ) (?:\s|\Z) }
-          \l__leanquote_code_str
+        \regex_match:NVTF \c__leanquote_section_regex \l__leanquote_code_str
           { \seq_put_right:NV \l__leanquote_scope_seq \l__leanquote_namespace_str }
           {
             \regex_match:nVT { \A end (?:\s|\Z) } \l__leanquote_code_str
@@ -1289,6 +1321,13 @@
       }
   }
 \cs_generate_variant:Nn \regex_extract_once:nnNTF { nV }
+\regex_const:Nn \c__leanquote_declaration_regex
+  { \A (?:@\[ [^\]]* \] \s*)*
+       (?:(?:public|private|protected|noncomputable|partial|unsafe|nonrec|meta) \s+)*
+       (?:class \s+ (?:inductive|abbrev) | def|theorem|lemma|abbrev|structure|inductive|coinductive|
+          (?: (?:local|scoped) \s+ )? instance (?: \s* \( \s* priority \s* := [^)]* \) )? |
+          class|axiom|opaque)
+       \s+ ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
 \cs_new_protected:Npn \__leanquote_src_outside:n #1
   {
     \bool_if:NTF \l__leanquote_indoc_bool
@@ -1310,15 +1349,7 @@
               { \bool_set_false:N \l__leanquote_indoc_bool }
           }
           {
-            \__leanquote_scope:
-            \regex_extract_once:nVNTF
-              { \A (?:@\[ [^\]]* \] \s*)*
-                   (?:(?:public|private|protected|noncomputable|partial|unsafe|nonrec|meta) \s+)*
-                   (?:class \s+ (?:inductive|abbrev) | def|theorem|lemma|abbrev|structure|inductive|coinductive|
-                      (?: (?:local|scoped) \s+ )? instance (?: \s* \( \s* priority \s* := [^)]* \) )? |
-                      class|axiom|opaque)
-                   \s+ ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
-              \l__leanquote_code_str \l__leanquote_decl_seq
+            \regex_extract_once:NVNTF \c__leanquote_declaration_regex \l__leanquote_code_str \l__leanquote_decl_seq
               {
                 \str_set:Ne \l__leanquote_declname_str { \seq_item:Nn \l__leanquote_decl_seq {2} }
                 \regex_match:nVTF { \A _root_ \. } \l__leanquote_declname_str
@@ -1336,14 +1367,14 @@
 % A source-only alias for an anonymous instance with a simple target head.
 % Require the colon after the optional binders, so named instances keep
 % their ordinary name and never compete with this alias.
+\regex_const:Nn \c__leanquote_instance_regex
+  { \A (?:@\[ [^\]]* \] \s*)*
+    (?:(?:public|private|noncomputable|unsafe|local|scoped) \s+)*
+    instance \s* (?: \([^)]*\) | \{[^\}]*\} | \[[^\]]*\] | \s )*
+    : \s* ([^\s.:(\[\{]+) (?:\s|\Z) }
 \cs_new_protected:Npn \__leanquote_anonymous_instance:n #1
   {
-    \regex_extract_once:nVNTF
-      { \A (?:@\[ [^\]]* \] \s*)*
-        (?:(?:public|private|noncomputable|unsafe|local|scoped) \s+)*
-        instance \s* (?: \([^)]*\) | \{[^\}]*\} | \[[^\]]*\] | \s )*
-        : \s* ([^\s.:(\[\{]+) (?:\s|\Z) }
-      \l__leanquote_code_str \l__leanquote_decl_seq
+    \regex_extract_once:NVNTF \c__leanquote_instance_regex \l__leanquote_code_str \l__leanquote_decl_seq
       {
         \str_set:Ne \l__leanquote_declname_str
           {
@@ -1353,7 +1384,7 @@
         % Do not register the class itself as a declaration alias.
         \__leanquote_src_start:nn {#1} {1}
       }
-      { \__leanquote_src_other:n {#1} }
+      { \__leanquote_scope: \__leanquote_src_other:n {#1} }
   }
 % ---------------------------------------------------------------- the import block
 % Skip nested comments throughout the header. Emit comment-free source slices so
@@ -1393,6 +1424,8 @@
       { \bool_set_true:N \l__leanquote_import_stop_bool
         \bool_set_false:N \l__leanquote_import_scan_bool }
   }
+\regex_const:Nn \c__leanquote_import_token_regex
+  { \A \s* ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
 \cs_new_protected:Npn \__leanquote_import_line:
   {
     \str_set_eq:NN \l__leanquote_import_tail_str \l__leanquote_code_str
@@ -1405,9 +1438,7 @@
         % Read header tokens rather than whole lines: a declaration may follow
         % the final module name on the same physical line. Escaped components
         % retain their spaces and dots. States: header / optional all / module.
-        \regex_extract_once:nVNTF
-          { \A \s* ((?: « .*? » | [^\s.:(\[\{]+ ) (?: \. (?: « .*? » | [^\s.:(\[\{]+ ) )*) }
-          \l__leanquote_import_tail_str \l__leanquote_import_token_seq
+        \regex_extract_once:NVNTF \c__leanquote_import_token_regex \l__leanquote_import_tail_str \l__leanquote_import_token_seq
           {
             \str_set:Ne \l__leanquote_import_token_str
               { \seq_item:Nn \l__leanquote_import_token_seq {2} }
@@ -1480,6 +1511,8 @@
                        ! \l__leanquote_source_nested_bool }
           { \str_if_eq:eeT { \str_range:nnn {##1} {1} {3} } {/--} { \__leanquote_src_finish: } }
         \bool_if:NT \l__leanquote_inside_bool { \__leanquote_src_inside:n {##1} }
+        % Header commands cannot be declarations. Still collect doc comments
+        % before the first declaration, even while scanning the header.
         \bool_if:nF { \l__leanquote_consumed_bool || \l__leanquote_source_nested_bool }
           {
             \bool_if:nTF { \l__leanquote_indoc_bool ||
@@ -1488,14 +1521,18 @@
               {
                 % Skip blank and comment-only lines. Indented code can end
                 % pending metadata but cannot start a command or scope.
-                \regex_match:nVF { \A \s* \Z } \l__leanquote_code_str
+                \__leanquote_blank:F
                   {
-                    \regex_match:nnTF { \A \s } {##1}
+                    \bool_if:NTF \l__leanquote_import_stop_bool
                       {
-                        \seq_clear:N \l__leanquote_doc_seq
-                        \seq_clear:N \l__leanquote_attr_seq
+                        \regex_match:nnTF { \A \s } {##1}
+                          {
+                            \seq_clear:N \l__leanquote_doc_seq
+                            \seq_clear:N \l__leanquote_attr_seq
+                          }
+                          { \__leanquote_src_outside:n {##1} }
                       }
-                      { \__leanquote_src_outside:n {##1} }
+                      { \seq_clear:N \l__leanquote_doc_seq }
                   }
               }
           }
@@ -2279,7 +2316,15 @@
 \int_new:N \l__leanquote_render_word_int
 \bool_new:N \l__leanquote_render_exotic_bool
 \bool_new:N \l__leanquote_render_file_bool
-\seq_new:N \l__leanquote_render_maps_seq
+\int_new:N \l__leanquote_render_lines_int
+% Output hooks query the map for each token. Index lines directly instead
+% of walking a sequence from the beginning of the listing on every query.
+\cs_new_protected:Npn \__leanquote_render_save_line:
+  {
+    \int_incr:N \l__leanquote_render_lines_int
+    \cs_set_eq:cN { l__leanquote_map_ \int_use:N \l__leanquote_render_lines_int _str }
+      \l__leanquote_render_classes_str
+  }
 \clist_new:N \l__leanquote_native_clist
 \cs_new_protected:Npn \__leanquote_render_decode:
   { \__leanquote_decode:NNN \l__leanquote_render_line_str
@@ -2453,7 +2498,7 @@
 \cs_new_eq:NN \__leanquote_cdef: \lst@CDef
 \cs_new_eq:NN \__leanquote_tab: \lst@ProcessTabulator
 \cs_new_eq:NN \__leanquote_space: \lst@ProcessSpace
-\seq_new:N \l__leanquote_render_trailing_seq
+\int_new:N \l__leanquote_render_file_lines_int
 \int_new:N \l__leanquote_render_trailing_line_int
 \cs_new_protected:Npn \__leanquote_render_trailing:
   {
@@ -2461,7 +2506,7 @@
     % Replay them through the normal space renderer before closing the line.
     \bool_lazy_all:nT
       {
-        { \int_compare_p:n { 0 < \lst@lineno <= \seq_count:N \l__leanquote_render_trailing_seq } }
+        { \int_compare_p:n { 0 < \lst@lineno <= \l__leanquote_render_file_lines_int } }
         { ! \int_compare_p:nNn { \lst@lineno } = { \l__leanquote_render_trailing_line_int } }
       }
       {
@@ -2471,7 +2516,7 @@
           \ifnum \lst@lineno > \lst@lastline \else
             \int_set:Nn \l__leanquote_render_trailing_line_int { \lst@lineno }
             \prg_replicate:nn
-              { \seq_item:Nn \l__leanquote_render_trailing_seq { \lst@lineno } }
+              { \use:c { l__leanquote_trailing_ \int_eval:n { \lst@lineno } _tl } }
               { \__leanquote_render_space: }
           \fi
         \fi
@@ -2615,8 +2660,10 @@
   {
     \__leanquote_render_offset_line:
     \bool_if:NT \l__leanquote_render_file_bool
-      { \str_set:Ne \l__leanquote_render_classes_str
-          { \seq_item:Nn \l__leanquote_render_maps_seq { \lst@lineno } } }
+      {
+        \str_set_eq:Nc \l__leanquote_render_classes_str
+          { l__leanquote_map_ \int_eval:n { \lst@lineno } _str }
+      }
     \str_set:Ne \l__leanquote_class_str
       { \str_item:Nn \l__leanquote_render_classes_str
           { \lst@column - \lst@pos + \lst@gobble + \g__leanquote_render_offset_int + 1 } }
@@ -2720,16 +2767,14 @@
     % handler survive listings' mode interruptions around TeX escapes.
     \lst@LeaveMode
     \bool_set_true:N \l__leanquote_render_file_bool
-    \seq_clear:N \l__leanquote_render_maps_seq
-    \prg_replicate:nn { \lst@lineno - 1 }
-      { \seq_put_right:Nn \l__leanquote_render_maps_seq {} }
+    \int_set:Nn \l__leanquote_render_lines_int { \lst@lineno - 1 }
     % Leading spaces are source columns even when gobble omits them on replay.
     \seq_set_split_keep_spaces:Nee \l__leanquote_render_lines_seq
       { \char_generate:nn {13} {12} } { \tl_to_str:n {#1} }
     \seq_map_inline:Nn \l__leanquote_render_lines_seq
       {
         \__leanquote_render_prepare:n {##1}
-        \seq_put_right:NV \l__leanquote_render_maps_seq \l__leanquote_render_classes_str
+        \__leanquote_render_save_line:
       }
     \__leanquote_render_chars:
     \cs_set_eq:NN \lst@BOLGobble \__leanquote_render_bol:
@@ -2763,7 +2808,7 @@
   }
 \cs_new_protected:Npn \__leanquote_render_init:
   {
-    \seq_clear:N \l__leanquote_render_trailing_seq
+    \int_zero:N \l__leanquote_render_file_lines_int
     \lst@ifleanquotelex
       \__leanquote_render_offset_begin:
       \__leanquote_lex_reset:
@@ -2781,16 +2826,18 @@
         {
           \bool_set_true:N \l__leanquote_render_file_bool
           \int_set:Nn \l__leanquote_render_trailing_line_int {-1}
-          \seq_clear:N \l__leanquote_render_maps_seq
+          \int_zero:N \l__leanquote_render_lines_int
           \__leanquote_map_file:nn { \lst@intname }
             {
               \__leanquote_render_prepare:n {##1}
-              \seq_put_right:NV \l__leanquote_render_maps_seq \l__leanquote_render_classes_str
+              \__leanquote_render_save_line:
               \str_set:Nn \l_tmpa_str {##1}
-              \regex_replace_once:nnN { \x{20}+ \Z } {} \l_tmpa_str
-              \seq_put_right:Ne \l__leanquote_render_trailing_seq
-                { \str_count:n {##1} - \str_count:N \l_tmpa_str }
+              \str_if_eq:eeT { \str_item:Nn \l_tmpa_str {-1} } { \c_space_tl }
+                { \regex_replace_once:nnN { \x{20}+ \Z } {} \l_tmpa_str }
+              \cs_set:cpe { l__leanquote_trailing_ \int_use:N \l__leanquote_render_lines_int _tl }
+                { \int_eval:n { \str_count:n {##1} - \str_count:N \l_tmpa_str } }
             }
+          \int_set_eq:NN \l__leanquote_render_file_lines_int \l__leanquote_render_lines_int
         }
       \lst@ifdisplaystyle \else
         \cs_set_protected:Npn \lst@InlineJ ##1 { \__leanquote_render_inline:n {##1} }

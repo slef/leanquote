@@ -164,6 +164,15 @@ MULTILINE_IMPORTS = source('''
 
 
 class ParsingTests(unittest.TestCase):
+    def test_header_and_whitespace_fast_paths(self):
+        lean = ("import Init\n/-- First declaration. -/\n\t\n"
+                "def first : Nat :=\n  1\n\t\n"
+                "namespace Inner\ndef second : Nat := 2\nend Inner\n")
+        snippets, _ = self.compile(lean, r"\leanquote[doc,imports]{first,Inner.second}")
+        self.assertEqual(snippets, [
+            "import Init\n\n/-- First declaration. -/\ndef first : Nat :=\n  1\n\ndef second : Nat := 2",
+        ])
+
     def test_prelude_and_split_import_commands(self):
         for lean, expected in [
             ('prelude\nimport Init\n', 'prelude\nimport Init'),
