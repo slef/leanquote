@@ -665,27 +665,21 @@ class ParsingTests(unittest.TestCase):
             "      let mut p := False\n      try return True catch | \"x\" => return True | _ => p := True\n"
             "      return p\n    result.toOption.getD False := by change True; trivial",
         ]
-        # Each source quote scans the file. Keep both the source and quote count
-        # bounded per process as this regression collection grows; retain the
-        # 60-second timeout so a genuinely stuck TeX process still fails.
-        for start in range(0, len(declarations), 4):
-            batch = declarations[start:start + 4]
-            names = [decl.split()[1] for decl in batch]
-            with self.subTest(names=names):
-                lean = "\n".join(batch) + "\n"
-                body = "".join(r"\leanquote[proof=false]{" + name + "}" for name in names)
-                expected = batch
-                snippets, output = self.compile(lean, body, olean=bool(shutil.which("lean")))
-                self.assertEqual(snippets, expected)
-                self.assertEqual(output.count("Cannot safely hide"), len(batch))
-                exported = "@@leanquote-export 2\n" + "".join(
-                    "@@begin " + name + "\n@@axioms\n" +
-                    "".join("@@code " + line + "\n" for line in decl.splitlines()) + "@@end\n"
-                    for name, decl in zip(names, batch))
-                saved, output = self.compile("", body.replace("[proof=false]",
-                    "[proof=false,file=Saved.leanquote]"), export=exported)
-                self.assertEqual(saved, expected)
-                self.assertEqual(output.count("Cannot safely hide"), len(batch))
+        # Exercise every statement against the same source and export indexes.
+        names = [decl.split()[1] for decl in declarations]
+        lean = "\n".join(declarations) + "\n"
+        body = "".join(r"\leanquote[proof=false]{" + name + "}" for name in names)
+        snippets, output = self.compile(lean, body, olean=bool(shutil.which("lean")))
+        self.assertEqual(snippets, declarations)
+        self.assertEqual(output.count("Cannot safely hide"), len(declarations))
+        exported = "@@leanquote-export 2\n" + "".join(
+            "@@begin " + name + "\n@@axioms\n" +
+            "".join("@@code " + line + "\n" for line in decl.splitlines()) + "@@end\n"
+            for name, decl in zip(names, declarations))
+        saved, output = self.compile("", body.replace("[proof=false]",
+            "[proof=false,file=Saved.leanquote]"), export=exported)
+        self.assertEqual(saved, declarations)
+        self.assertEqual(output.count("Cannot safely hide"), len(declarations))
 
     def test_where_proofs_are_hidden_before_the_fields(self):
         declarations = [

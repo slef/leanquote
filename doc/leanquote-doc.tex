@@ -155,9 +155,11 @@ Option & Default & Meaning \\
 \midrule
 \opt{file=}\meta{path} & current file & file to quote; per-call overrides leave the default unchanged \\
 \opt{doc} & false & also show each declaration's doc comment \\
+\opt{fielddoc} & true & retain standalone, indented doc comments inside declarations \\
 \opt{imports} & false & prepend the import block once; an empty name list quotes only imports \\
 \opt{proof} & true & with \opt{proof=false}, request statement-only theorem/lemma output; keep complete text and warn when unavailable \\
 \opt{box} & true & put the listing in a light frame (\texttt{leanquotebox}) \\
+\opt{breakable} & true & allow a boxed quote to split across pages \\
 \opt{boxback} & \texttt{black!3} & background color of the box \\
 \opt{boxframe} & \texttt{black!45} & border color of the box and logo outline \\
 \opt{logo=}\meta{file} & none & \opt{logo=lean} for the bundled Lean logo or a filename for a custom image \\
@@ -244,6 +246,8 @@ style for one quote or through \cs{leanquotesetup}:
 \leanquotesetup{stringstyle=\color{brown}}
 \leanquote[stringstyle={}]{Tiles} % plain strings and characters
 \end{latexsrc}
+Comments default to upright gray text. With a font that has italics, try
+\verb|\leanquotesetup{commentstyle=\itshape\color{black!60}}|.
 Set \opt{showstringspaces=true} to mark spaces inside string and character literals.
 Starred \opt{literate} replacements leave strings and comments unchanged:
 \begin{latexsrc}
@@ -255,9 +259,10 @@ With \opt{texcl=true}, text after a Lean \texttt{--} line-comment opener is inte
 \paragraph{Unicode and engines.} The \texttt{leanquote} listings style typesets about a hundred of Lean's Unicode symbols
 ($\mathbb{N}\ \mathbb{Z}\ \mathbb{R}\ \to\ \forall\ \exists\ \sum\ \bigcup\ \le$ \dots, Greek letters, sub- and superscripts) as math, under
 pdf\LaTeX{} through listings' \opt{literate} mechanism, and under Lua\LaTeX{} and Xe\LaTeX{} by
-making these characters active inside listings. Other symbols can be added with \opt{literate}
-in a style of your own (pdf\LaTeX), or by choosing a monospace font that contains them
-(Lua\LaTeX, Xe\LaTeX).
+making these characters active inside listings. Use
+\cs{leanquoteaddunicode}\meta{character}\meta{math code} in the preamble to
+add or override one symbol on all three engines. The second argument is typeset
+in math mode. The raw \opt{literate} option replaces the default table on pdf\LaTeX.
 
 The listings language is called \texttt{leanquote-lean}, so that a document's own
 \verb|\lstdefinelanguage{Lean4}| does not interfere with it.
@@ -275,6 +280,9 @@ where \meta{keyword} is one of \texttt{def}, \texttt{theorem}, \texttt{lemma}, \
 \texttt{public}, \texttt{private}, \texttt{protected},
 \texttt{noncomputable}, \texttt{partial}, \texttt{unsafe}, \texttt{nonrec}, \texttt{meta}.
 Attribute lines just above it are included, and so is the doc comment if \opt{doc} is set.
+In source-only mode, \verb|\leanquote{instance.SetLike}| finds an anonymous
+instance with a simple binder list and target class \texttt{SetLike} on its first
+line. For exports or multiple instances of a class, name the instance in Lean.
 Named instances may also use \texttt{local}, \texttt{scoped}, or a priority annotation.
 Nested comments and literals are skipped when recognizing declarations. Bracketed terms,
 including syntax quotations, stay within their enclosing declaration.

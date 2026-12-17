@@ -39,6 +39,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             python3 zip unzip lmodern cm-super texlive-latex-extra texlive-fonts-recommended \
             texlive-luatex texlive-xetex
+      - name: Install Libertine, newtxmath and Inconsolata for the font regression
+        if: matrix.engine == 'pdflatex'
+        run: sudo apt-get install -y --no-install-recommends texlive-fonts-extra
       - name: Install pinned elan and Lean
         # Official elan release binary; pin both installer bytes and toolchain.
         run: |

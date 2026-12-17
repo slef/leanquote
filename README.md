@@ -68,6 +68,20 @@ It defaults to false; bare `imports` means `imports=true`. An enabled setup defa
 be overridden with `imports=false` for one quote. Names such as `import` and `imports`
 remain ordinary declaration lookups.
 
+Each LaTeX run indexes each file once. If you regenerate Lean sources, exports,
+or build artifacts during a run, rerun LaTeX to pick up the changes.
+
+In source-only mode, use `\leanquote{instance.SetLike}` for an anonymous
+`instance {P : Set Space} : SetLike (Facet P) Space := ...`. The binders and
+unqualified class name must fit on the first line, with no nested binders.
+For exports, complex headers, or several instances of the same class, give
+the instance a name in Lean, e.g. `instance facetSetLike {P : Set Space} : ...`,
+then use `\leanquote{facetSetLike}`.
+
+`doc` controls the leading declaration comment. `fielddoc=false` also lets
+you omit indented `/-- ... -/` comments on their own lines inside declarations,
+including structure fields. It defaults to `true`.
+
 No step on the Lean side beyond your usual `lake build`; LaTeX does not run Lean or require
 shell escape:
 
@@ -199,6 +213,10 @@ to fit its long example lines.
 
 ### Boxes and logos
 
+Boxes can split across pages by default. Use `\leanquote[breakable=false]{Tiles}`
+to keep a short quote together, or set `\leanquotesetup{breakable=false}` and
+enable `breakable` on longer quotes. This setting applies only to boxed listings.
+
 With `box=true` (the default), set the background with `boxback` and the border with
 `boxframe`. Both accept xcolor names and expressions such as `blue!3`:
 
@@ -235,9 +253,21 @@ Change the literal style with `\leanquotesetup{stringstyle=\color{brown}}`, or u
 `stringstyle={}` for plain literals. Set `showstringspaces=true` to mark spaces
 inside literals. These settings can also be passed to one quote.
 
-The default style typesets about a hundred of Lean's Unicode symbols as math, under
-pdfLaTeX, LuaLaTeX and XeLaTeX. Others can be added with `literate` (pdfLaTeX) or a
-monospace font that has them (LuaLaTeX, XeLaTeX).
+Comments default to upright gray text so fonts without italics, such as
+Inconsolata, work without font substitutions. With an italic code font, use
+`\leanquotesetup{commentstyle=\itshape\color{black!60}}`.
+
+The default style includes Lean symbols such as ℝ, ↑, ⇑, ↪, ′, −, curly
+quotes, and 𝓟. Add or override a single character in the preamble with a
+math-mode replacement on pdfLaTeX, LuaLaTeX, or XeLaTeX.
+
+```latex
+\leanquoteaddunicode{𝒟}{\mathcal{D}}
+\leanquoteaddunicode{𝓟}{\boldsymbol{\mathcal{P}}}
+```
+
+The other built-in mappings stay active. The raw `listings` option
+`literate=` replaces the whole table on pdfLaTeX.
 
 ## Texlish
 
@@ -310,8 +340,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 Tests require Python 3, the packaging tools above, and Lean/Lake via elan for exporter
-tests. Set `LEANQUOTE_TEX_ENGINE=lualatex` or `LEANQUOTE_TEX_ENGINE=xelatex` to select
-another engine; pdfLaTeX is still needed to build the manual. Set `ELAN_TOOLCHAIN`
+tests. The pdfLaTeX font test uses Libertine, newtxmath, and Inconsolata
+(`texlive-fonts-extra` on Ubuntu). Set `LEANQUOTE_TEX_ENGINE=lualatex` or
+`LEANQUOTE_TEX_ENGINE=xelatex` to test with `unicode-math` instead.
+The manual still requires pdfLaTeX. Set `ELAN_TOOLCHAIN`
 to select a Lean version, for example `leanprover/lean4:v4.35.0`.
 
 CI runs discovered tests under all three TeX engines and Lean v4.28.0/v4.35.0, including

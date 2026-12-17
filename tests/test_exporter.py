@@ -169,6 +169,9 @@ def native_path(path):
 def run(work, *args, success=True):
     result = subprocess.run(
         list(args), cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        # A cached .olean can predate the temporary source even after unlinking
+        # and rebuilding it. These fixtures exercise real build timestamps.
+        env={**os.environ, "LAKE_ARTIFACT_CACHE": "false"},
         text=True, encoding="utf-8", errors="replace", timeout=240,
     )
     if (result.returncode == 0) != success:
