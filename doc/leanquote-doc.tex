@@ -349,8 +349,10 @@ Mark & Meaning \\
 \textsc{extra axioms} & the declaration depends on axioms beyond \texttt{propext},
   \texttt{Classical.choice} and \texttt{Quot.sound}, for instance through \texttt{native\_decide}
   (needs an export) \\
-\textsc{source only} & the quote includes a context command, label or region
-  without declaration-level axiom information \\
+\textsc{source only} & an anonymous instance, labeled snippet or region lacks
+  axiom information while checking an export's axioms or using \opt{verify=true}.
+  Imports, variables, universes, \texttt{open}, \texttt{include}, \texttt{omit}
+  and notation commands are exempt \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -549,7 +551,8 @@ authors on presenting the formal statements of machine-checked results to human 
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous
   instances, notation, labeled commands and regions from sources and export
-  snapshots. Preserve declaration prefixes and mark source snippets.
+  snapshots. Preserve declaration prefixes and flag missing axiom information
+  during export or strict verification.
   Expand the Unicode table and add \cs{leanquoteaddunicode}.
   Correct whitespace handling before Unicode symbols. Respect existing math
   fonts and use upright comments by default.

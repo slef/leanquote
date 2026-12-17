@@ -111,10 +111,9 @@ example (n : Nat) : n + 0 = n := by
 ```
 
 Use `\leanquote{setup}` or `\leanquote{motivatingExample}`. With an export,
-these selections and context names use the embedded source snapshot. With
-verification enabled, a quote containing any such snippet gets a **SOURCE ONLY**
-mark unless a stronger warning applies. Use the ordinary declaration name for
-exported axiom information and prepared theorem statements.
+these selections and context names use the embedded source snapshot. Use the
+ordinary declaration name for exported axiom information and prepared theorem
+statements.
 
 ### Declaration lookup and verification
 
@@ -145,8 +144,11 @@ shell escape:
   - **SORRY IN FILE**: Lake's build log reports a `sorry` in the file (without an export);
   - **EXTRA AXIOMS**: the declaration depends on axioms beyond `propext`, `Classical.choice`,
     `Quot.sound`, e.g. via `native_decide` (needs an export).
-  - **SOURCE ONLY** means the quote includes a context command, label or region
-    without declaration-level axiom information.
+  - **SOURCE ONLY** flags anonymous instances, labeled snippets and regions
+    without axiom information when checking an export’s axioms or using
+    `verify=true`. Plain source quotes under `verify=auto` never get this mark.
+    Imports, variables, universes, `open`, `include`, `omit` and notation
+    commands are exempt, even when labeled.
 
   When a compiled file is available, its timestamp is compared with the source. A current v2/v3
   export also checks axiom dependencies against its recorded Lake build fingerprint; rebuilding

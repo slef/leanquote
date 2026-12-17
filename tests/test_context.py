@@ -57,8 +57,47 @@ class ContextTests(TexTestCase):
 """)
         self.assertEqual(snippets, ["omit h in\ntheorem t : True",
             "variable {P : Prop}\n\nomit h in\n" + code, "omit h in\n" + code])
-        self.assertEqual(log.count("BADGE:SOURCE ONLY"), 1)
+        self.assertNotIn("SOURCE ONLY", log)
+        self.assertNotIn("Quote includes source snippets", log)
         self.assertEqual(log.count("SNAPSHOT-SCAN"), 1)
+
+    def test_source_only_verification_modes(self):
+        source = """-- leanquote: header
+import Init
+namespace Demo
+-- leanquote: params
+variable {P : Prop}
+open Nat
+universe u
+include P
+omit P
+local notation "foo" => True
+instance : Inhabited Nat := ⟨0⟩
+end Demo
+"""
+        context = "header,Demo.variable.P,params,open.Nat,universe.u,include.P,omit.P,notation.foo"
+        _, log = self.compile_tex({"A.lean": source}, r"""
+\leanquote{variable.P}
+\leanquote{instance.Inhabited}
+""", preamble=r"\leanquotesetup{file=A.lean}")
+        self.assertNotIn("LEANQUOTE-BADGE:", log)
+        self.assertNotIn("Quote includes source snippets", log)
+
+        for files, setup in [
+            ({"A.lean": source, "A.olean": "compiled"}, "file=A.lean,olean=A.olean,verify=true"),
+            ({"A.leanquote": make_export("def value := 1", source=source)}, "file=A.leanquote"),
+        ]:
+            with self.subTest(setup=setup):
+                _, log = self.compile_tex(files, r"\leanquote{" + context + "}" + r"""
+\leanquote[verify=false]{instance.Inhabited}
+\typeout{EXPECT-SOURCE-MARK}
+\leanquote{instance.Inhabited,variable.P}
+""", preamble=r"\leanquotesetup{" + setup + "}")
+                before, after = log.split("EXPECT-SOURCE-MARK")
+                self.assertNotIn("LEANQUOTE-BADGE:", before)
+                self.assertNotIn("Quote includes source snippets", before)
+                self.assertEqual(after.count("LEANQUOTE-BADGE:SOURCE ONLY"), 1)
+                self.assertIn("Quote includes source snippets", after)
 
     def test_multiline_and_duplicate_targets(self):
         items = ["variable\n  [C Nat] [C Bool]", "instance {P : Prop} :\n  C P where\n  x := P",

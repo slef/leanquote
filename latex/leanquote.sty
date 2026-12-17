@@ -1286,7 +1286,8 @@
         \bool_if:NT \l__leanquote_found_bool
           {
             \bool_set_true:N \l__leanquote_context_item_bool
-            \bool_set_true:N \l__leanquote_hascontext_bool
+            \cs_if_exist:cF { \l__leanquote_entry_tl context_only }
+              { \bool_set_true:N \l__leanquote_missing_axioms_bool }
           }
       }
   }
@@ -1420,7 +1421,7 @@
 % Keep aliases separate so real declarations win and a missing export
 % cannot fall back to an ordinary source declaration.
 \bool_new:N \l__leanquote_context_item_bool
-\bool_new:N \l__leanquote_hascontext_bool
+\bool_new:N \l__leanquote_missing_axioms_bool
 \msg_new:nnn {leanquote}{source-only}
   { Quote~includes~source~snippets~without~declaration-level~axiom~information~(SOURCE~ONLY). }
 \str_new:N \l__leanquote_command_str
@@ -1473,6 +1474,10 @@
             \str_case:VnT \l__leanquote_command_str
               { {infix}{} {infixl}{} {infixr}{} {prefix}{} {postfix}{} }
               { \str_set:Nn \l__leanquote_command_str {notation} }
+            % Classify the command itself so labels and qualified aliases agree.
+            \str_case:VnT \l__leanquote_command_str
+              { {variable}{} {open}{} {universe}{} {include}{} {omit}{} {notation}{} }
+              { \cs_gset:cpn { \l__leanquote_entry_tl context_only } {} }
             % Notation needs the literal that the lexer masks.
             \str_if_eq:VnTF \l__leanquote_command_str {notation}
               { \str_set:Nn \l__leanquote_command_code_str {#1} }
@@ -1807,7 +1812,11 @@
                   {
                     \str_if_empty:NTF \l__leanquote_label_str
                       { \seq_clear:N \l__leanquote_doc_seq }
-                      { \__leanquote_allocate: \__leanquote_begin:n {#1} }
+                      {
+                        \__leanquote_allocate:
+                        \cs_gset:cpn { \l__leanquote_entry_tl context_only } {}
+                        \__leanquote_begin:n {#1}
+                      }
                   }
               }
           }
@@ -2230,7 +2239,7 @@
     \bool_set_false:N \l__leanquote_sorrydecl_bool
     \bool_set_false:N \l__leanquote_axioms_bool
     \bool_set_false:N \l__leanquote_hasdecl_bool
-    \bool_set_false:N \l__leanquote_hascontext_bool
+    \bool_set_false:N \l__leanquote_missing_axioms_bool
     \bool_set_false:N \l__leanquote_context_item_bool
     \bool_set_false:N \l__leanquote_useexport_bool
     \bool_set:Nn \l_leanquote_check_bool { ! \str_if_eq_p:Vn \l_leanquote_verify_tl { false } }
@@ -2330,7 +2339,9 @@
               }
           }
       }
-    \bool_if:nT { \l_leanquote_check_bool && \l__leanquote_hascontext_bool &&
+    \bool_if:nT { \l_leanquote_check_bool && \l__leanquote_missing_axioms_bool &&
+                   ( \str_if_eq_p:Vn \l_leanquote_verify_tl {true} ||
+                     ( \l__leanquote_useexport_bool && \l__leanquote_export_axioms_bool ) ) &&
                    \tl_if_empty_p:N \l__leanquote_mark_tl }
       {
         \tl_set:Nn \l__leanquote_mark_tl { SOURCE~ONLY }
