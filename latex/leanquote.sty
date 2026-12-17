@@ -1360,7 +1360,7 @@
                   }
                 \__leanquote_src_start:nn {#1} {0}
               }
-              { \__leanquote_anonymous_instance:n {#1} }
+              { \__leanquote_source_alias:n {#1} }
           }
       }
   }
@@ -1372,19 +1372,38 @@
     (?:(?:public|private|noncomputable|unsafe|local|scoped) \s+)*
     instance \s* (?: \([^)]*\) | \{[^\}]*\} | \[[^\]]*\] | \s )*
     : \s* ([^\s.:(\[\{]+) (?:\s|\Z) }
-\cs_new_protected:Npn \__leanquote_anonymous_instance:n #1
+% Only a named binder has a colon after its names. In particular, [C P]
+% does not bind a variable named C.
+\regex_const:Nn \c__leanquote_variable_regex
+  { \A variable \s+ (?: \( | \{\{? | ⦃ | \[ ) \s*
+    ( « .*? » | [^\s.:\[\]()\{\}]+ )
+    (?: \s+ (?: « .*? » | [^\s.:\[\]()\{\}]+ ) )* \s* : }
+\cs_new_protected:Npn \__leanquote_source_alias:n #1
   {
     \regex_extract_once:NVNTF \c__leanquote_instance_regex \l__leanquote_code_str \l__leanquote_decl_seq
+      { \__leanquote_alias_start:nn {instance} {#1} }
       {
-        \str_set:Ne \l__leanquote_declname_str
+        \regex_extract_once:NVNTF \c__leanquote_variable_regex \l__leanquote_code_str \l__leanquote_decl_seq
           {
-            \str_if_empty:NF \l__leanquote_namespace_str { \l__leanquote_namespace_str . }
-            instance. \seq_item:Nn \l__leanquote_decl_seq {2}
+            \int_compare:nNnTF { \l__leanquote_source_depth_int } = {0}
+              {
+                \__leanquote_alias_start:nn {variable} {#1}
+                \__leanquote_src_finish:
+              }
+              { \__leanquote_src_other:n {#1} }
           }
-        % Do not register the class itself as a declaration alias.
-        \__leanquote_src_start:nn {#1} {1}
+          { \__leanquote_scope: \__leanquote_src_other:n {#1} }
       }
-      { \__leanquote_scope: \__leanquote_src_other:n {#1} }
+  }
+\cs_new_protected:Npn \__leanquote_alias_start:nn #1#2
+  {
+    \str_set:Ne \l__leanquote_declname_str
+      {
+        \str_if_empty:NF \l__leanquote_namespace_str { \l__leanquote_namespace_str . }
+        #1. \seq_item:Nn \l__leanquote_decl_seq {2}
+      }
+    % Never register the bare class or variable name.
+    \__leanquote_src_start:nn {#2} {1}
   }
 % ---------------------------------------------------------------- the import block
 % Skip nested comments throughout the header. Emit comment-free source slices so

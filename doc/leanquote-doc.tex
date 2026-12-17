@@ -280,7 +280,9 @@ where \meta{keyword} is one of \texttt{def}, \texttt{theorem}, \texttt{lemma}, \
 \texttt{public}, \texttt{private}, \texttt{protected},
 \texttt{noncomputable}, \texttt{partial}, \texttt{unsafe}, \texttt{nonrec}, \texttt{meta}.
 Attribute lines just above it are included, and so is the doc comment if \opt{doc} is set.
-In source-only mode, \verb|\leanquote{instance.SetLike}| finds an anonymous
+In source-only mode, \verb|\leanquote{variable.P}| quotes a single-line
+\texttt{variable} command by the first name in its first binder, for example
+\verb|variable {P : Set Space}|. Similarly, \verb|\leanquote{instance.SetLike}| finds an anonymous
 instance with a simple binder list and target class \texttt{SetLike} on its first
 line. For exports or multiple instances of a class, name the instance in Lean.
 Named instances may also use \texttt{local}, \texttt{scoped}, or a priority annotation.
@@ -522,8 +524,8 @@ authors on presenting the formal statements of machine-checked results to human 
 \setlength{\parsep}{0pt}
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
-  \opt{fielddoc} (both default to true) and source-only lookup of anonymous
-  instances by class. Expand the Unicode table and add \cs{leanquoteaddunicode}.
+  \opt{fielddoc} (both default to true) and source-only lookup of variables
+  by first name and anonymous instances by class. Expand the Unicode table and add \cs{leanquoteaddunicode}.
   Correct whitespace handling before Unicode symbols. Respect existing math
   fonts and use upright comments by default.
 \item[0.20 (2026-12-17)] Bundled Lean logo with \opt{logo=lean}.

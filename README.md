@@ -71,6 +71,9 @@ remain ordinary declaration lookups.
 Each LaTeX run indexes each file once. If you regenerate Lean sources, exports,
 or build artifacts during a run, rerun LaTeX to pick up the changes.
 
+In source-only mode, `\leanquote{variable.P}` quotes `variable {P : Set Space}`.
+Use the first name in the first binder to quote the whole single-line command.
+
 In source-only mode, use `\leanquote{instance.SetLike}` for an anonymous
 `instance {P : Set Space} : SetLike (Facet P) Space := ...`. The binders and
 unqualified class name must fit on the first line, with no nested binders.

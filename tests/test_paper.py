@@ -104,6 +104,31 @@ class PaperTests(TexTestCase):
                 self.assertNotIn("zi4/m/it", log)
                 self.assertNotIn("amssymb.sty", log)
 
+    def test_source_variable_alias(self):
+        source = """namespace Demo
+variable {P : Set Space}
+variable (x y : Nat) {z : Nat}
+variable [inst : Inhabited Space]
+def P := 1
+end Demo
+"""
+        snippets, log = self.compile_tex({"A.lean": source}, r"""
+\leanquote{variable.P}
+\leanquote{Demo.variable.x}
+\leanquote{variable.inst}
+\leanquote{P}
+""", preamble=r"\leanquotesetup{file=A.lean,verify=false}")
+        self.assertEqual(snippets, source.splitlines()[1:5])
+        self.assertNotIn("ambiguous", log)
+
+    def test_source_variable_alias_requires_first_bound_name(self):
+        source = "variable [Inhabited Space]\nvariable (x y : Nat)\nvariable {P :\n  Set Space}\n"
+        for name in ("Inhabited", "y", "P"):
+            with self.subTest(name=name):
+                _, log = self.compile_tex({"A.lean": source},
+                    r"\leanquote[file=A.lean,verify=false]{variable." + name + "}", success=False)
+                self.assertIn("not found", log)
+
     def test_anonymous_instance_and_field_docs(self):
         inst = "instance {P : Set Space} : SetLike (Facet P) Space :=\n  sorry"
         data = "structure Data where\n  /-- Field /- nested -/\n  doc. -/\n  x : Nat"
