@@ -1323,6 +1323,12 @@
   }
 \cs_new_protected:Npn \__leanquote_begin:n #1
   {
+    % A single non-exempt command disqualifies the whole region.
+    \bool_if:NT \l__leanquote_region_context_bool
+      {
+        \cs_if_exist:cF { \l__leanquote_entry_tl context_only }
+          { \bool_set_false:N \l__leanquote_region_context_bool }
+      }
     \str_if_empty:NF \l__leanquote_label_str
       {
         \__leanquote_alias:nn { \l__leanquote_label_str } {0}
@@ -1459,6 +1465,8 @@
     (?:\s|:|\Z) }
 \regex_const:Nn \c__leanquote_prefix_regex
   { \A (?:open|include|omit|set_option) \s+ .* \s+ in \s* \Z }
+\regex_const:Nn \c__leanquote_diagnostic_regex
+  { \A \x{23} (?:check|print|reduce|eval) (?:\s|\Z) }
 \regex_const:Nn \c__leanquote_notation_regex
   { \A (?:(?:local|scoped)\s+)? (?:notation|infix[lr]?|prefix|postfix)
     (?::\S+)? \s+ " \s* ([^"]*?) \s* " \s* => }
@@ -1476,8 +1484,15 @@
               { \str_set:Nn \l__leanquote_command_str {notation} }
             % Classify the command itself so labels and qualified aliases agree.
             \str_case:VnT \l__leanquote_command_str
-              { {variable}{} {open}{} {universe}{} {include}{} {omit}{} {notation}{} }
+              { {variable}{} {universe}{} {notation}{} }
               { \cs_gset:cpn { \l__leanquote_entry_tl context_only } {} }
+            \str_case:VnT \l__leanquote_command_str
+              { {open}{} {include}{} {omit}{} }
+              {
+                % An inline "in" can introduce a declaration on the same line.
+                \regex_match:nVF { \s in \s } \l__leanquote_code_str
+                  { \cs_gset:cpn { \l__leanquote_entry_tl context_only } {} }
+              }
             % Notation needs the literal that the lexer masks.
             \str_if_eq:VnTF \l__leanquote_command_str {notation}
               { \str_set:Nn \l__leanquote_command_code_str {#1} }
@@ -1488,13 +1503,21 @@
             \regex_match:nVTF { \A (?: @\[ [^\]]* \] \s* )+ \Z } \l__leanquote_code_str
               { \seq_put_right:Nn \l__leanquote_attr_seq {#1} }
               {
-                \str_if_empty:NTF \l__leanquote_label_str
+                \bool_if:nTF { \str_if_empty_p:N \l__leanquote_label_str &&
+                               ! \l__leanquote_region_context_bool }
                   {
                     \seq_clear:N \l__leanquote_doc_seq
                     \seq_clear:N \l__leanquote_attr_seq
                     \seq_clear:N \l__leanquote_prefix_seq
                   }
-                  { \__leanquote_allocate: \__leanquote_begin:n {#1} }
+                  {
+                    % Include unlabelled commands when deciding whether a
+                    % region is exempt. Unknown syntax stays unverified.
+                    \__leanquote_allocate:
+                    \regex_match:NVTF \c__leanquote_diagnostic_regex \l__leanquote_code_str
+                      { \cs_gset:cpn { \l__leanquote_entry_tl context_only } {} } {}
+                    \__leanquote_begin:n {#1}
+                  }
                 \__leanquote_scope:
               }
           }
@@ -1706,6 +1729,7 @@
 \str_new:N \l__leanquote_region_str
 \seq_new:N \l__leanquote_region_seq
 \tl_new:N \l__leanquote_region_entry_tl
+\bool_new:N \l__leanquote_region_context_bool
 \msg_new:nnn {leanquote} {marker} { Invalid~or~unmatched~leanquote~marker~'#1'. }
 \regex_const:Nn \c__leanquote_marker_regex
   { \A -- \s* leanquote (-begin|-end)? : \s* (\S+) \s* \Z }
@@ -1719,6 +1743,7 @@
         {-begin} {
           \str_if_empty:NF \l__leanquote_region_str { \msg_error:nnn {leanquote}{marker}{#1} }
           \str_set_eq:NN \l__leanquote_region_str \l_tmpa_str
+          \bool_set_true:N \l__leanquote_region_context_bool
           \seq_clear:N \l__leanquote_region_seq
           \__leanquote_allocate:
           \tl_set_eq:NN \l__leanquote_region_entry_tl \l__leanquote_entry_tl
@@ -1727,6 +1752,9 @@
         {-end} {
           \str_if_eq:NNF \l__leanquote_region_str \l_tmpa_str { \msg_error:nnn {leanquote}{marker}{#1} }
           \cs_gset_eq:cN { \l__leanquote_region_entry_tl body } \l__leanquote_region_seq
+          \bool_if:NT \l__leanquote_region_context_bool
+            { \cs_gset:cpn { \l__leanquote_region_entry_tl context_only } {} }
+          \bool_set_false:N \l__leanquote_region_context_bool
           \str_clear:N \l__leanquote_region_str
         }
       }
@@ -1755,6 +1783,7 @@
     \seq_clear:N \l__leanquote_attr_seq
     \seq_clear:N \l__leanquote_blank_seq
     \str_clear:N \l__leanquote_region_str
+    \bool_set_false:N \l__leanquote_region_context_bool
     \str_clear:N \l__leanquote_label_str
     \str_clear:N \l__leanquote_command_str
     \seq_clear:N \l__leanquote_prefix_seq
@@ -1804,6 +1833,8 @@
                   {
                     \regex_match:nnTF { \A \s } {#1}
                       {
+                        % Orphan indented code has no recognized command.
+                        \bool_set_false:N \l__leanquote_region_context_bool
                         \seq_clear:N \l__leanquote_doc_seq
                         \seq_clear:N \l__leanquote_attr_seq
                       }

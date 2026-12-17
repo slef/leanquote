@@ -99,6 +99,39 @@ end Demo
                 self.assertEqual(after.count("LEANQUOTE-BADGE:SOURCE ONLY"), 1)
                 self.assertIn("Quote includes source snippets", after)
 
+    def test_diagnostic_and_region_badges(self):
+        diagnostics = ["#check Nat", "#print Nat", "#reduce 1 + 1", "#eval 1 + 1"]
+        setup = ("open Nat\n-- def ignored := 1\n\n/- nested /- comment -/\n"
+                 "theorem ignored : True := by sorry\n-/\nvariable {P : Prop}\n"
+                 "  (h : P)\ninclude h\n" + "\n".join(diagnostics))
+        source = "".join(f"-- leanquote: d{i}\n{code}\n" for i, code in enumerate(diagnostics))
+        substantive = ["example : True := by sorry", "def x := 1", "theorem t : True := by trivial",
+                       "instance : Inhabited Nat := ⟨0⟩", "#check_custom Nat",
+                       "open Nat in example : True := by sorry"]
+        regions = {"setup": setup}
+        for i, cmd in enumerate(substantive):
+            regions[f"r{i}"] = f"open Nat\n{cmd}\n#check Nat"
+        regions["last"] = "open Nat"
+        for name, code in regions.items():
+            source += f"-- leanquote-begin: {name}\n{code}\n-- leanquote-end: {name}\n"
+        body = r"""
+\leanquote{d0,d1,d2,d3}
+\leanquote{setup}
+\leanquote{last}
+\typeout{EXPECT-REGION-MARKS}
+""" + "".join(f"\\leanquote{{r{i}}}\n" for i in range(len(substantive)))
+        for files, options in [
+            ({"A.lean": source, "A.olean": "compiled"}, "file=A.lean,olean=A.olean,verify=true"),
+            ({"A.leanquote": make_export("def x := 1", name="x", source=source)}, "file=A.leanquote"),
+        ]:
+            with self.subTest(options=options):
+                snippets, log = self.compile_tex(files, body, preamble=r"\leanquotesetup{" + options + "}")
+                self.assertEqual(snippets[:3], ["\n\n".join(diagnostics), setup, "open Nat"])
+                before, after = log.split("EXPECT-REGION-MARKS")
+                self.assertNotIn("LEANQUOTE-BADGE:", before)
+                self.assertNotIn("Quote includes source snippets", before)
+                self.assertEqual(after.count("LEANQUOTE-BADGE:SOURCE ONLY"), len(substantive))
+
     def test_multiline_and_duplicate_targets(self):
         items = ["variable\n  [C Nat] [C Bool]", "instance {P : Prop} :\n  C P where\n  x := P",
                  'local notation\n  "𝓟" => P', 'prefix:70 "!" =>\n  Not',

@@ -147,8 +147,12 @@ shell escape:
   - **SOURCE ONLY** flags anonymous instances, labeled snippets and regions
     without axiom information when checking an export’s axioms or using
     `verify=true`. Plain source quotes under `verify=auto` never get this mark.
-    Imports, variables, universes, `open`, `include`, `omit` and notation
-    commands are exempt, even when labeled.
+    Imports, variables, universes, `open`, `include`, `omit`, notation and the
+    diagnostic commands `#check`, `#print`, `#reduce` and `#eval` are exempt,
+    even when labeled. A region is exempt if it contains only these commands,
+    comments and blank lines. A declaration, example or unrecognized command
+    anywhere in the region keeps the mark, even if the declaration has its
+    own export entry.
 
   When a compiled file is available, its timestamp is compared with the source. A current v2/v3
   export also checks axiom dependencies against its recorded Lake build fingerprint; rebuilding

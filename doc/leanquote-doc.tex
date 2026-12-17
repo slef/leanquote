@@ -351,8 +351,10 @@ Mark & Meaning \\
   (needs an export) \\
 \textsc{source only} & an anonymous instance, labeled snippet or region lacks
   axiom information while checking an export's axioms or using \opt{verify=true}.
-  Imports, variables, universes, \texttt{open}, \texttt{include}, \texttt{omit}
-  and notation commands are exempt \\
+  Imports, variables, universes, \texttt{open}, \texttt{include}, \texttt{omit},
+  notation, \texttt{\#check}, \texttt{\#print}, \texttt{\#reduce} and
+  \texttt{\#eval} are exempt. Regions containing only these commands,
+  comments and blank lines are also exempt \\
 \bottomrule
 \end{tabular}
 \end{center}
