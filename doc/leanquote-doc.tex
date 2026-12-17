@@ -20,7 +20,7 @@
 \title{The \textsf{leanquote} package\\[0.3em]
   \large Quote Lean declarations in \LaTeX{} by name}
 \author{Stefan Langerman \and Erik D. Demaine}
-\date{Version 0.20, 2026-12-17\\\url{https://github.com/slef/leanquote}}
+\date{Version 0.21, 2026-12-17\\\url{https://github.com/slef/leanquote}}
 
 \begin{document}
 \sloppy
@@ -520,6 +520,12 @@ authors on presenting the formal statements of machine-checked results to human 
 \begin{description}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
+  results, and speed up parsing and highlighting. Add \opt{breakable} and
+  \opt{fielddoc} (both default to true) and source-only lookup of anonymous
+  instances by class. Expand the Unicode table and add \cs{leanquoteaddunicode}.
+  Correct whitespace handling before Unicode symbols. Respect existing math
+  fonts and use upright comments by default.
 \item[0.20 (2026-12-17)] Bundled Lean logo with \opt{logo=lean}.
   The default \cs{leanquotelogomark} is now empty.
 \item[0.19 (2026-10-27)] V3 exports with Lean-derived statement views and declaration kinds;
