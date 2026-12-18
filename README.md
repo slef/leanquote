@@ -134,8 +134,8 @@ They work without a URL and become links when one is configured, unless
 `link=false`. For example,
 
 ```latex
-See \leanref{Point} (line \leanquotelines{Point}) and
-\leanref[the adjacency relation]{Adjacent} (lines \leanquotelines{Adjacent}).
+See \leanquoteref{Point} (line \leanquotelineref{Point}) and
+\leanquoteref[the adjacency relation]{Adjacent} (lines \leanquotelineref{Adjacent}).
 ```
 
 This prints a single line number or a range such as 28–29. With a recent

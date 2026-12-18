@@ -216,9 +216,9 @@ Make sure the commit is published. TeX never runs Git. The last of
 Use unambiguous names in the current file. A configured URL makes these
 references clickable unless you set \opt{link=false}.
 \begin{latexsrc}
-See \leanref{Point} (line \leanquotelines{Point}) and
-\leanref[the adjacency relation]{Adjacent}
-(lines \leanquotelines{Adjacent}).
+See \leanquoteref{Point} (line \leanquotelineref{Point}) and
+\leanquoteref[the adjacency relation]{Adjacent}
+(lines \leanquotelineref{Adjacent}).
 \end{latexsrc}
 The line reference prints a single number or a range such as 28--29.
 With a recent export, \verb|Lean~\leanquoteversion| prints the Lean
@@ -671,7 +671,7 @@ authors on presenting the formal statements of machine-checked results to human 
   Verify labels, regions and passages by source location. Add original line
   numbers, source links, location and endpoint selectors, and candidate
   locations in ambiguity warnings. Support disjoint passages, whole-box
-  links, Git revision links, \cs{leanref}, \cs{leanquotelines} and
+  links, Git revision links, \cs{leanquoteref}, \cs{leanquotelineref} and
   \cs{leanquoteversion}.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and

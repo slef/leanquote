@@ -57,8 +57,8 @@ class LocationTests(TexTestCase):
     def test_references(self):
         for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
             snippets, log = self.compile_tex({name: content}, r"""
-\leanref{good} \leanref[the result]{Demo.good} \leanquotelines{bad}
-\leanquotesetup{link=false}\leanref{good}
+\leanquoteref{good} \leanquoteref[the result]{Demo.good} \leanquotelineref{bad}
+\leanquotesetup{link=false}\leanquoteref{good}
 """, preamble=r"""
 \newcommand\href[2]{\typeout{URL:#1}#2}
 \leanquotesetup{sourceurl=https://x/,file=""" + name + "}")
@@ -74,7 +74,7 @@ class LocationTests(TexTestCase):
 @@gitpath lib/src/A.lean
 @@gitstate clean""")
         _, log = self.compile_tex({"A.leanquote": data, "B.leanquote": data.replace("clean", "dirty")}, r"""
-\leanquoteversion\leanref{good}
+\leanquoteversion\leanquoteref{good}
 \leanquote[link=logo]{bad}
 \leanquote[link={logo,numbers}]{bad}
 \leanquote[file=B.leanquote]{bad}
@@ -112,13 +112,13 @@ class LocationTests(TexTestCase):
 
     def test_unavailable_metadata_and_conflicting_targets(self):
         _, log = self.compile_tex({"A.lean": SOURCE}, r"""
-\leanref{good}\leanquote[numbers=left]{good}
+\leanquoteref{good}\leanquote[numbers=left]{good}
 """, preamble=r"\leanquotesetup{file=A.lean,repository=https://x}")
         self.assertIn("Skipping repository link", log)
         for command, message in [
             (r"\leanquoteversion", "Lean version unavailable"),
             (r"\leanquote[link={box,logo}]{good}", "Invalid link targets"),
-            (r"\leanref{missing}", "source location"),
+            (r"\leanquoteref{missing}", "source location"),
         ]:
             with self.subTest(command=command):
                 _, log = self.compile_tex({"A.lean": SOURCE}, command, success=False,

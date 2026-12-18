@@ -3072,9 +3072,9 @@
             { \int_use:N \l__leanquote_start_int } { \int_use:N \l__leanquote_stop_int }}{#2} }
     \group_end:
   }
-\NewDocumentCommand \leanref {o m}
+\NewDocumentCommand \leanquoteref {o m}
   { \__leanquote_reference:nn {#2} { \IfNoValueTF{#1}{\texttt{\tl_to_str:n {#2}}}{#1} } }
-\NewDocumentCommand \leanquotelines {m}
+\NewDocumentCommand \leanquotelineref {m}
   {
     \__leanquote_reference:nn {#1}
       {
