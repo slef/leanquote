@@ -45,6 +45,30 @@
 \bool_new:N \l_leanquote_check_bool
 \tl_new:N \l_leanquote_numbers_tl
 \tl_new:N \l_leanquote_sourceurl_tl
+\tl_new:N \l_leanquote_repository_tl
+\clist_new:N \l__leanquote_targets_clist
+\bool_new:N \l_leanquote_link_bool
+\bool_new:N \l__leanquote_link_logo_bool
+\bool_new:N \l__leanquote_link_numbers_bool
+\bool_new:N \l__leanquote_link_box_bool
+\int_new:N \l__leanquote_min_line_int
+\int_new:N \l__leanquote_max_line_int
+\msg_new:nnn {leanquote}{targets}
+  { Invalid~link~targets~'#1'.~Choose~auto,~false,~box,~logo,~numbers,~or~{logo,numbers}. }
+\cs_new_protected:Npn \__leanquote_targets:n #1
+  {
+    \clist_set:Nn \l__leanquote_targets_clist {#1}
+    \str_case:nnF {#1}
+      {
+        {true} { \clist_set:Nn \l__leanquote_targets_clist {auto} }
+        {auto} {} {false} {} {box} {}
+      }
+      {
+        \clist_if_empty:NT \l__leanquote_targets_clist { \msg_error:nnn {leanquote}{targets}{#1} }
+        \clist_map_inline:Nn \l__leanquote_targets_clist
+          { \str_case:nnF {##1} { {numbers}{} {logo}{} } { \msg_error:nnn {leanquote}{targets}{#1} } }
+      }
+  }
 \bool_new:N \l__leanquote_views_bool
 \bool_new:N \l__leanquote_locations_bool
 \int_new:N \l__leanquote_lineno_int
@@ -58,8 +82,10 @@
     to .tl_set:N = \l_leanquote_to_tl ,
     lines .tl_set:N = \l_leanquote_lines_tl ,
     line .tl_set:N = \l_leanquote_line_tl ,
-    sourceurl .code:n = { \tl_set:Nn \l_leanquote_sourceurl_tl {#1} \bool_set_true:N \l_leanquote_link_bool },
-    link .bool_set:N = \l_leanquote_link_bool ,
+    sourceurl .code:n = { \tl_set:Nn \l_leanquote_sourceurl_tl {#1} \tl_clear:N \l_leanquote_repository_tl },
+    repository .code:n = { \tl_set:Nn \l_leanquote_repository_tl {#1} \tl_clear:N \l_leanquote_sourceurl_tl },
+    link .code:n = { \__leanquote_targets:n {#1} },
+    link .initial:n = auto ,
     link .default:n = true ,
     numbers .code:n = {
       \tl_set:Nn \l_leanquote_numbers_tl {#1}
@@ -988,7 +1014,7 @@
   }
 \seq_new:N \l__leanquote_original_seq
 \tl_new:N \l__leanquote_url_tl
-\msg_new:nnn {leanquote}{link} { Source~links~require~sourceurl~and~hyperref. }
+\msg_new:nnn {leanquote}{link} { Source~links~require~hyperref. }
 \tl_new:N \l__leanquote_logo_url_tl
 \cs_new:Npn \__leanquote_fragment:nn #1#2
   { \c_hash_str L#1 \int_compare:nNnF {#1}={#2}{-L#2} }
@@ -1002,16 +1028,87 @@
         { \href{\l__leanquote_url_tl \c_hash_str L##1}{\__leanquote_numberstyle:{##1}} }
     }
 }
-\cs_new_protected:Npn \__leanquote_prepare_links:
+\msg_new:nnn {leanquote}{unpinned}
+  { Skipping~repository~link:~export~has~no~matching~committed~source. }
+\cs_new_protected:Npn \__leanquote_resolve_url:
   {
-    \tl_if_empty:NF \l__leanquote_logo_url_tl
+    \tl_clear:N \l__leanquote_url_tl
+    \clist_if_in:NnF \l__leanquote_targets_clist {false}
       {
         \tl_set:Ne \l__leanquote_url_tl { \l_leanquote_sourceurl_tl }
-        \bool_if:nF { \cs_if_exist_p:N \href && ! \tl_if_empty_p:N \l__leanquote_url_tl }
-          { \msg_error:nn {leanquote}{link} }
-        \tl_put_right:Ne \l__leanquote_url_tl
-          { \bool_if:NTF \l__leanquote_useexport_bool
-              { \l__leanquote_recorded_source_str } { \tl_to_str:V \l_leanquote_file_tl } }
+        \tl_if_empty:NF \l__leanquote_url_tl
+          {
+            \tl_put_right:Ne \l__leanquote_url_tl
+              { \bool_if:NTF \l__leanquote_useexport_bool
+                  { \l__leanquote_recorded_source_str } { \tl_to_str:V \l_leanquote_file_tl } }
+          }
+        \tl_if_empty:NF \l_leanquote_repository_tl
+          {
+            \bool_if:nT { \l__leanquote_useexport_bool &&
+              \cs_if_exist_p:c { \l__leanquote_index_str meta/commit } &&
+              \cs_if_exist_p:c { \l__leanquote_index_str meta/gitpath } &&
+              \cs_if_exist_p:c { \l__leanquote_index_str meta/gitstate } }
+              {
+                \str_if_eq:eeT { \use:c { \l__leanquote_index_str meta/gitstate } } {clean}
+                  {
+                    \tl_set_eq:Nc \l_tmpa_tl { \l__leanquote_index_str meta/commit }
+                    \regex_match:nVT { \A (?:[0-9a-f]{40}|[0-9a-f]{64}) \Z } \l_tmpa_tl
+                      {
+                        \tl_set:Ne \l__leanquote_url_tl { \l_leanquote_repository_tl }
+                        \regex_replace_once:nnN { /+ \Z } {} \l__leanquote_url_tl
+                        \tl_put_right:Ne \l__leanquote_url_tl
+                          { /blob/ \l_tmpa_tl / \use:c { \l__leanquote_index_str meta/gitpath } }
+                      }
+                  }
+              }
+            \tl_if_empty:NT \l__leanquote_url_tl { \msg_warning:nn {leanquote}{unpinned} }
+          }
+        \tl_if_empty:NF \l__leanquote_url_tl
+          { \cs_if_exist:NF \href { \msg_error:nn {leanquote}{link} } }
+      }
+  }
+\cs_new_protected:Npn \__leanquote_select_links:
+  {
+    \int_set:Nn \l__leanquote_min_line_int { \c_max_int }
+    \int_zero:N \l__leanquote_max_line_int
+    \bool_set_false:N \l__leanquote_link_box_bool
+    \bool_set_false:N \l__leanquote_link_logo_bool
+    \bool_set_false:N \l__leanquote_link_numbers_bool
+    \clist_map_inline:Nn \l__leanquote_targets_clist
+      {
+        \str_case:nn {##1}
+          {
+            {box} { \bool_set_eq:NN \l__leanquote_link_box_bool \l_leanquote_box_bool }
+            {auto} { \bool_set_true:N \l__leanquote_link_logo_bool
+                     \bool_set_true:N \l__leanquote_link_numbers_bool }
+            {logo} { \bool_set_true:N \l__leanquote_link_logo_bool }
+            {numbers} { \bool_set_true:N \l__leanquote_link_numbers_bool }
+          }
+      }
+    \bool_if:nT { ! \l_leanquote_box_bool || \tl_if_empty_p:N \l_leanquote_logo_tl }
+      { \bool_set_false:N \l__leanquote_link_logo_bool }
+    \tl_if_empty:NT \l_leanquote_numbers_tl { \bool_set_false:N \l__leanquote_link_numbers_bool }
+    \bool_set:Nn \l_leanquote_link_bool
+      { \l__leanquote_link_box_bool || \l__leanquote_link_logo_bool || \l__leanquote_link_numbers_bool }
+    \bool_if:NT \l_leanquote_link_bool
+      {
+        \__leanquote_resolve_url:
+        \tl_if_empty:NT \l__leanquote_url_tl
+          {
+            \bool_set_false:N \l_leanquote_link_bool
+            \bool_set_false:N \l__leanquote_link_box_bool
+            \bool_set_false:N \l__leanquote_link_logo_bool
+            \bool_set_false:N \l__leanquote_link_numbers_bool
+          }
+      }
+  }
+\cs_new_protected:Npn \__leanquote_prepare_links:
+  {
+    \bool_if:NT \l__leanquote_link_box_bool
+      {
+        \tcbset{leanquote~link/.style={hyperurl={\l__leanquote_url_tl
+          \__leanquote_fragment:nn { \int_use:N \l__leanquote_min_line_int }
+            { \int_use:N \l__leanquote_max_line_int }}}}
       }
   }
 \int_new:N \l__leanquote_header_int
@@ -1022,6 +1119,10 @@
       {
         \bool_if:NT \l_leanquote_link_bool
           {
+            \int_compare:nNnT \l__leanquote_start_int < \l__leanquote_min_line_int
+              { \int_set_eq:NN \l__leanquote_min_line_int \l__leanquote_start_int }
+            \int_compare:nNnT \l__leanquote_stop_int > \l__leanquote_max_line_int
+              { \int_set_eq:NN \l__leanquote_max_line_int \l__leanquote_stop_int }
             \tl_if_empty:NT \l__leanquote_logo_url_tl
               {
                 \tl_set:Ne \l__leanquote_logo_url_tl
@@ -1145,6 +1246,7 @@
       }
   }
 \int_new:N \l__leanquote_left_int
+\clist_new:N \l__leanquote_ranges_clist
 \cs_new_protected:Npn \__leanquote_passage:
   {
     \bool_if:NT \l__leanquote_useexport_bool { \__leanquote_snapshot: }
@@ -1156,13 +1258,40 @@
         \int_set_eq:NN \l__leanquote_start_int \l__leanquote_left_int
       }
       {
-        \regex_extract_once:nVNTF { \A (\d+) - (\d+) \Z } \l_leanquote_lines_tl \l_tmpa_seq
-          {
-            \int_set:Nn \l__leanquote_start_int { \seq_item:Nn \l_tmpa_seq {2} }
-            \int_set:Nn \l__leanquote_stop_int { \seq_item:Nn \l_tmpa_seq {3} }
-          }
+        \clist_set:NV \l__leanquote_ranges_clist \l_leanquote_lines_tl
+        \clist_if_empty:NT \l__leanquote_ranges_clist
           { \msg_error:nnV {leanquote}{location}\l_leanquote_lines_tl }
+        \clist_map_inline:Nn \l__leanquote_ranges_clist
+          {
+            \regex_extract_once:nnNTF { \A (\d+) \s* - \s* (\d+) \Z } {##1} \l_tmpa_seq
+              {
+                \int_set:Nn \l__leanquote_left_int { \seq_item:Nn \l_tmpa_seq {2} }
+                \int_set:Nn \l__leanquote_right_int { \seq_item:Nn \l_tmpa_seq {3} }
+                \bool_if:nF { \int_compare_p:n {
+                  \l__leanquote_stop_int < \l__leanquote_left_int <= \l__leanquote_right_int } }
+                  { \msg_error:nnn {leanquote}{location}{##1} }
+                % Merge adjacent intervals before checking declaration coverage.
+                \int_compare:nNnTF \l__leanquote_stop_int = {0}
+                  { \int_set_eq:NN \l__leanquote_start_int \l__leanquote_left_int }
+                  {
+                    \int_compare:nNnT \l__leanquote_left_int > { \l__leanquote_stop_int + 1 }
+                      {
+                        \__leanquote_emit_passage:
+                        \iow_now:Nn \g__leanquote_iow { --~... }
+                        \int_incr:N \l__leanquote_output_int
+                        \int_set_eq:NN \l__leanquote_start_int \l__leanquote_left_int
+                      }
+                  }
+                \int_set_eq:NN \l__leanquote_stop_int \l__leanquote_right_int
+              }
+              { \msg_error:nnn {leanquote}{location}{##1} }
+          }
       }
+    \__leanquote_emit_passage:
+  }
+\int_new:N \l__leanquote_right_int
+\cs_new_protected:Npn \__leanquote_emit_passage:
+  {
     \bool_if:nF { \int_compare_p:n { 0 < \l__leanquote_start_int <= \l__leanquote_stop_int <= \use:c { \l__leanquote_raw_str size } } }
       { \msg_error:nnn {leanquote}{location}{passage} }
     \bool_set_true:N \l__leanquote_hasdecl_bool
@@ -2430,11 +2559,21 @@
               }
             {@@src} { \seq_put_right:Nn \l__leanquote_stored_seq {} }
             {@@code} {} {@@doc~} {} {@@doc} {} {@@stat} {}
+            {@@rang} {} {@@sele} {} {@@whol} {} {@@axio} {} {@@kind} {}
           }
           {
             \regex_extract_once:nnNT { \A @@leanquote-export \s+ ([1234]) \Z }
               {##1} \l__leanquote_metadata_seq
               { \str_set:Ne \l__leanquote_export_version_str { \seq_item:Nn \l__leanquote_metadata_seq {2} } }
+            \bool_if:nT { ! \l__leanquote_inside_bool && \str_if_eq_p:Vn \l__leanquote_export_version_str {4} }
+              {
+                \regex_extract_once:nnNT { \A @@(lean|gitpath|gitstate|commit) \x{20} (.+) \Z }
+                  {##1} \l__leanquote_metadata_seq
+                  {
+                    \cs_gset:cpe { \l__leanquote_index_str meta/ \seq_item:Nn \l__leanquote_metadata_seq {2} }
+                      { \seq_item:Nn \l__leanquote_metadata_seq {3} }
+                  }
+              }
             \regex_match:nnT { \A @@source\x{20} } {##1}
               { \str_set:Ne \l__leanquote_recorded_source_str { \str_range:nnn {##1} {10} {-1} } }
             \regex_match:nnT { \A @@olean\x{20} } {##1}
@@ -2683,10 +2822,6 @@
   }
 \cs_new_protected:Npn \__leanquote_prepare_selection:n #1
   {
-    \bool_set:Nn \l__leanquote_locations_bool
-      { \l__leanquote_useexport_bool && \str_if_eq_p:Vn \l__leanquote_export_version_str {4} }
-    \str_set_eq:NN \l__leanquote_raw_str \l__leanquote_index_str
-    \bool_if:NT \l__leanquote_useexport_bool { \str_put_right:Nn \l__leanquote_raw_str {snapshot/} }
     \bool_set:Nn \l__leanquote_passage_bool { ! \tl_if_empty_p:N \l_leanquote_lines_tl ||
       ! \tl_if_empty_p:N \l_leanquote_from_tl || ! \tl_if_empty_p:N \l_leanquote_to_tl }
     \bool_if:nT {
@@ -2702,9 +2837,7 @@
     \int_zero:N \l__leanquote_header_int
     \tl_clear:N \l__leanquote_logo_url_tl
     \str_if_eq:VnT \l_leanquote_numbers_tl {none} { \tl_clear:N \l_leanquote_numbers_tl }
-    \bool_if:nT { \tl_if_empty_p:N \l_leanquote_numbers_tl &&
-                   ( ! \l_leanquote_box_bool || \tl_if_blank_p:V \l_leanquote_logo_tl ) }
-      { \bool_set_false:N \l_leanquote_link_bool }
+    \__leanquote_select_links:
     \bool_if:nT { \l__leanquote_useexport_bool && ! \l__leanquote_locations_bool &&
       ( \l_leanquote_link_bool || ! \tl_if_empty_p:N \l_leanquote_from_tl || ! \tl_if_empty_p:N \l_leanquote_line_tl ) &&
       \tl_if_empty_p:N \l_leanquote_lines_tl }
@@ -2725,7 +2858,7 @@
       }
       { \msg_error:nnV {leanquote}{location}\l_leanquote_line_tl }
   }
-\cs_new_protected:Npn \__leanquote_typeset:nn #1#2
+\cs_new_protected:Npn \__leanquote_open:n #1
   {
     \bool_set_false:N \l__leanquote_unverified_bool
     \bool_set_false:N \l__leanquote_sorryfile_bool
@@ -2779,6 +2912,14 @@
         \cs_if_exist:cF { \l__leanquote_index_str imports }
           { \exp_args:NV \__leanquote_index_source:n \l__leanquote_file_str }
       }
+    \bool_set:Nn \l__leanquote_locations_bool
+      { \l__leanquote_useexport_bool && \str_if_eq_p:Vn \l__leanquote_export_version_str {4} }
+    \str_set_eq:NN \l__leanquote_raw_str \l__leanquote_index_str
+    \bool_if:NT \l__leanquote_useexport_bool { \str_put_right:Nn \l__leanquote_raw_str {snapshot/} }
+  }
+\cs_new_protected:Npn \__leanquote_typeset:nn #1#2
+  {
+    \__leanquote_open:n {#1}
     \__leanquote_prepare_selection:n {#2}
     \int_gincr:N \g__leanquote_count_int
     \str_set:Ne \l__leanquote_out_str
@@ -2795,6 +2936,8 @@
         \int_set:Nn \l__leanquote_output_int { \seq_count:c { \l__leanquote_index_str imports } }
         \int_step_inline:nn { \l__leanquote_output_int }
           { \cs_set_eq:cc { l__leanquote_number_##1 } { \l__leanquote_index_str import/##1 } }
+        \int_set:Nn \l__leanquote_min_line_int { \use:c { l__leanquote_number_1 } }
+        \int_set:Nn \l__leanquote_max_line_int { \use:c { l__leanquote_number_ \int_use:N \l__leanquote_output_int } }
         \bool_if:nT { \l_leanquote_link_bool && \tl_if_blank_p:n {#2} }
           {
             \tl_set:Ne \l__leanquote_logo_url_tl
@@ -2872,7 +3015,7 @@
           {
             \cs_set:Npn \thelstnumber { \use:c { l__leanquote_number_ \int_use:N \c@lstnumber } }
             \tl_put_right:Nn \l__leanquote_lst_tl { , firstnumber=1 }
-            \bool_if:NT \l_leanquote_link_bool
+            \bool_if:NT \l__leanquote_link_numbers_bool
               { \tl_put_right:Nn \l__leanquote_lst_tl { , leanquotelinknumbers=true } }
           }
       }
@@ -2888,17 +3031,66 @@
   { No~Lean~file~specified.~Set~file=...~with~\token_to_str:N \leanquotesetup\
     or~pass~file=...~in~the~quote~options. }
 % \leanquote[options]{names}: quote declarations from the default file or file=.
-\NewDocumentCommand \leanquote { O{} m }
+\cs_new_protected:Npn \__leanquote_expand_paths:
   {
-    \group_begin:
-      \tl_set_eq:NN \l__leanquote_lst_tl \l__leanquote_setuplst_tl
-      \__leanquote_options:n {#1}
       % Expand when quoting, so setup can refer to macros defined/redefined later.
       \tl_set:Ne \l_leanquote_file_tl { \l_leanquote_file_tl }
       \tl_set:Ne \l_leanquote_project_tl { \l_leanquote_project_tl }
       \tl_set:Ne \l_leanquote_root_tl { \l_leanquote_root_tl }
       \tl_set:Ne \l_leanquote_source_tl { \l_leanquote_source_tl }
       \tl_set:Ne \l_leanquote_olean_tl { \l_leanquote_olean_tl }
+  }
+\cs_new_protected:Npn \__leanquote_inline_open:
+  {
+    \__leanquote_expand_paths:
+    \tl_if_blank:VT \l_leanquote_file_tl { \msg_error:nn {leanquote}{no-current-file} }
+    \tl_set:Nn \l_leanquote_verify_tl {false}
+    \exp_args:NV \__leanquote_open:n \l_leanquote_file_tl
+  }
+\msg_new:nnn {leanquote}{version} { Lean~version~unavailable.~Regenerate~the~export. }
+\NewDocumentCommand \leanquoteversion {}
+  {
+    \group_begin:
+      \__leanquote_inline_open:
+      \bool_if:nTF { \l__leanquote_useexport_bool && \cs_if_exist_p:c { \l__leanquote_index_str meta/lean } }
+        { \use:c { \l__leanquote_index_str meta/lean } }
+        { \msg_error:nn {leanquote}{version} }
+    \group_end:
+  }
+\cs_new_protected:Npn \__leanquote_reference:nn #1#2
+  {
+    \group_begin:
+      \__leanquote_inline_open:
+      \bool_if:nT { \l__leanquote_locations_bool && \cs_if_exist_p:c { \l__leanquote_index_str prefixes } }
+        { \__leanquote_snapshot: }
+      \tl_set:Nn \l_leanquote_from_tl {#1}
+      \__leanquote_endpoint:N \l_leanquote_from_tl
+      \tl_clear:N \l__leanquote_url_tl
+      \int_compare:nNnT \l__leanquote_start_int > {0} { \__leanquote_resolve_url: }
+      \tl_if_empty:NTF \l__leanquote_url_tl {#2}
+        { \href{\l__leanquote_url_tl \__leanquote_fragment:nn
+            { \int_use:N \l__leanquote_start_int } { \int_use:N \l__leanquote_stop_int }}{#2} }
+    \group_end:
+  }
+\NewDocumentCommand \leanref {o m}
+  { \__leanquote_reference:nn {#2} { \IfNoValueTF{#1}{\texttt{\tl_to_str:n {#2}}}{#1} } }
+\NewDocumentCommand \leanquotelines {m}
+  {
+    \__leanquote_reference:nn {#1}
+      {
+        \int_compare:nNnF \l__leanquote_start_int > {0}
+          { \msg_error:nnn {leanquote}{location}{regenerate~a~v4~export} }
+        \int_use:N \l__leanquote_start_int
+        \int_compare:nNnF \l__leanquote_start_int = \l__leanquote_stop_int
+          { --\int_use:N \l__leanquote_stop_int }
+      }
+  }
+\NewDocumentCommand \leanquote { O{} m }
+  {
+    \group_begin:
+      \tl_set_eq:NN \l__leanquote_lst_tl \l__leanquote_setuplst_tl
+      \__leanquote_options:n {#1}
+      \__leanquote_expand_paths:
       \tl_if_blank:VTF \l_leanquote_file_tl
         { \msg_error:nn { leanquote } { no-current-file } }
         {
@@ -2936,14 +3128,15 @@
     \node[anchor=north~east, inner~sep=3pt, draw=\l_leanquote_boxframe_tl, fill=white,
       line~width=0.5pt, rounded~corners=2pt] (leanquotelogo) at (frame.north~east)
       {
-        \tl_if_empty:NTF \l__leanquote_logo_url_tl
+        \bool_if:nTF { ! \l__leanquote_link_logo_bool || \tl_if_empty_p:N \l__leanquote_logo_url_tl }
           { \includegraphics[height=#2]{#1} }
           { \href{\l__leanquote_url_tl \l__leanquote_logo_url_tl}{\includegraphics[height=#2]{#1}} }
         \leanquotelogomark
       } ;
     \__leanquote_box_badge:n { [xshift=-3pt]leanquotelogo.north~west }
   }
-\newtcolorbox{leanquotebox}{enhanced,
+\tcbset{leanquote~link/.style={}}
+\newtcolorbox{leanquotebox}{enhanced,leanquote~link,
   breakable/.expanded=\bool_if:NTF \l_leanquote_breakable_bool {true}{false},
   colback=\l_leanquote_boxback_tl, colframe=\l_leanquote_boxframe_tl,
   boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=3pt, bottom=3pt,

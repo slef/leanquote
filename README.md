@@ -79,9 +79,14 @@ independently, for one quote or with `\leanquotesetup`.
 - `numbers=left` or `numbers=right` shows original source lines. Use
   `numbers=none` to hide them. Customize the appearance with listings options
   such as `numberstyle=\scriptsize` and `numbersep=1em`.
-- Load `hyperref` and set `sourceurl` to enable links. To link only selected
-  quotes, put `link=false` **after** `sourceurl` in setup, then use
-  `\leanquote[link=true]{Point}`.
+- Load `hyperref` and set `sourceurl` or `repository` to enable links.
+  By default (`link=auto`), each visible number links to its line and the
+  logo links to the first declaration. Neither is added automatically.
+- Choose `link=logo`, `link=numbers` or `link={logo,numbers}` to select
+  targets. With `link=box`, each page of the box links to the full span
+  from the earliest to the latest selected line, including gaps. This
+  requires `box=true` and excludes separate logo and number links.
+  Use `link=false` to disable links and `link=true` to restore automatic links.
 
 Compile this example from the bundled `example/` directory with
 `leanquote.sty` and `leanquote-logo.pdf` on the TeX search path.
@@ -107,20 +112,41 @@ Compile this example from the bundled `example/` directory with
 In the first box, click **22, 28 or 29** to open that exact line. The logo
 links to the first declaration (`Point`). The second box omits both numbers
 and links. The next quote inherits the setup again. Setting `sourceurl`
-alone adds nothing to the page. Show line numbers, a logo, or both to give
-readers a link.
+alone adds nothing to the page. Try `\leanquote[link=box]{Point}` for a
+larger click target.
 
 For your paper, replace `sourceurl` with the GitHub URL of your source root,
 including the trailing slash. Pin the revision for publication. Leanquote
 appends the file path and a fragment such as `#L28`. Use a repository-relative
 `file` and set `project` to the local root. With an export, the recorded source
-path is used. Leanquote does not check the revision against Git.
+path is used. You choose and check the revision for manual links.
+
+**Automatic revision links require an export.** Instead of `sourceurl`, use
+`\leanquotesetup{repository=https://github.com/OWNER/REPO}`.
+The exporter records the Git commit and repository-relative path, including
+any subdirectory containing the Lean project. If the exported file differs
+from the committed copy or Git metadata is unavailable, leanquote warns and
+omits the link. This check covers only the quoted file. Make sure the commit
+is published. TeX never runs Git. The last URL option wins.
+
+**Inline references** use the current file and require an unambiguous name.
+They work without a URL and become links when one is configured, unless
+`link=false`. For example,
+
+```latex
+See \leanref{Point} (line \leanquotelines{Point}) and
+\leanref[the adjacency relation]{Adjacent} (lines \leanquotelines{Adjacent}).
+```
+
+This prints a single line number or a range such as 28–29. With a recent
+export, `Lean~\leanquoteversion` prints the Lean version used for that export.
 
 #### Selecting a passage
 
 ```latex
 \leanquote[line=29]{}                  % the declaration Adjacent
 \leanquote[lines=22-29]{}              % exactly these eight lines
+\leanquote[lines={22-22,28-29}]{}      % skip the intervening lines
 \leanquote[from=Point,to=Adjacent]{}   % also includes Prototile
 ```
 
@@ -129,6 +155,9 @@ the first enclosing named declaration in source order. Named endpoints must
 be unambiguous and in source order. `lines` and `from`/`to` keep the entire
 passage, including blank lines, comments, marker lines and proofs. They ignore
 `proof=false`, `doc` and `fielddoc`. Ordinary named quotes still honor them.
+Give multiple ranges in increasing order without overlaps. A gap appears as
+an unnumbered `-- ...` line. Verification checks each continuous passage
+separately, ignoring omitted declarations.
 
 | Feature | Direct Lean source | Current export |
 |---|---|---|
@@ -305,9 +334,10 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `doc` | false | also show each declaration's doc comment |
 | `numbers` | none | show source numbers on the left or right |
 | `line` | empty | select a declaration by physical line |
-| `lines` | empty | select an inclusive range such as `42-57` |
+| `lines` | empty | select inclusive ranges such as `{42-57,63-68}` |
 | `from`, `to` | empty | select a continuous passage by endpoint names |
-| `sourceurl`, `link` | empty, false | set the source URL prefix and enable links, or override with `link=false` |
+| `sourceurl`, `repository` | empty | manual URL prefix or GitHub repository URL for pinned export links |
+| `link` | auto | select visible link targets, the whole box, or disable links |
 | `imports` | false | prepend the import block once; an empty name list quotes only imports |
 | `proof` | true | request statement-only theorem/lemma output with `proof=false`; keep complete text and warn when unsafe or unavailable; definitions keep their bodies |
 | `box` | true | put the listing in a light box (`leanquotebox`) |

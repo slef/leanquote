@@ -1,4 +1,4 @@
-"""Source positions and verification of contiguous passages."""
+"""Source positions, links and verification of selected passages."""
 
 from tex_support import TexTestCase
 
@@ -39,6 +39,92 @@ def export():
 
 
 class LocationTests(TexTestCase):
+    def test_disjoint(self):
+        for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
+            snippets, log = self.compile_tex({name: content}, r"""
+\leanquote[lines={5-5, 6-6, 9-9},numbers=left]{}
+\leanquote[lines={3-3,5-6,10-10}]{}
+""", preamble=r"""
+\newcommand\href[2]{\typeout{URL:#1}#2}
+\leanquotesetup{sourceurl=https://x/,file=""" + name + "}")
+            self.assertEqual(snippets[0].splitlines(), SOURCE.splitlines()[4:6] +
+                             ["-- ...", SOURCE.splitlines()[8]])
+            self.assertEqual(log.count("URL:https://"), 3)
+            self.assertIn("#L9\n", log)
+            self.assertNotIn("LEANQUOTE-BADGE:SOURCE ONLY", log)
+            self.assertEqual(log.count("LEANQUOTE-BADGE:USES SORRY"), int(name.endswith("quote")))
+
+    def test_references(self):
+        for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
+            snippets, log = self.compile_tex({name: content}, r"""
+\leanref{good} \leanref[the result]{Demo.good} \leanquotelines{bad}
+\leanquotesetup{link=false}\leanref{good}
+""", preamble=r"""
+\newcommand\href[2]{\typeout{URL:#1}#2}
+\leanquotesetup{sourceurl=https://x/,file=""" + name + "}")
+            self.assertEqual(snippets, [])
+            self.assertEqual(log.count("A.lean#L5-L6"), 2)
+            self.assertIn("A.lean#L9\n", log)
+
+    def test_provenance(self):
+        sha = "a" * 40
+        data = export().replace("@@module A", f"""@@module A
+@@lean 4.28.0
+@@commit {sha}
+@@gitpath lib/src/A.lean
+@@gitstate clean""")
+        _, log = self.compile_tex({"A.leanquote": data, "B.leanquote": data.replace("clean", "dirty")}, r"""
+\leanquoteversion\leanref{good}
+\leanquote[link=logo]{bad}
+\leanquote[link={logo,numbers}]{bad}
+\leanquote[file=B.leanquote]{bad}
+\leanquote[link=numbers]{bad}
+""", preamble=r"""
+\newcommand\href[2]{\typeout{URL:#1}#2}
+\leanquotesetup{file=A.leanquote,repository=https://x/,numbers=left}
+""")
+        self.assertEqual(log.replace("\n", "").count(f"URL:https://x/blob/{sha}/lib/src/A.lean#L"), 3)
+        self.assertIn("Skipping repository link", log)
+
+    def test_box_link(self):
+        _, log = self.compile_tex({"A.lean": SOURCE}, r"""
+\leanquote[box,link=box,numbers=left,sourceurl=https://x/]{bad,good}
+""", preamble=r"""
+\usepackage{hyperref}
+\leanquotesetup{file=A.lean}
+\tcbset{hyperurl/.append code={\typeout{BOX-URL:#1}}}
+""")
+        self.assertIn("BOX-URL:https://x/A.lean#L5-L9", log)
+
+    def test_split_box_link(self):
+        source = "".join(f"def x{i} := {i}\n" for i in range(1, 81))
+        _, log = self.compile_tex({"A.lean": source}, r"""
+\leanquote[box,link=box,numbers=left,lines={1-38,42-80}]{}
+""", preamble=r"""
+\usepackage{hyperref}
+\leanquotesetup{file=A.lean,sourceurl=https://x/}
+\let\originalhref\href
+\renewcommand\href[2]{\typeout{URL:#1}\originalhref{#1}{#2}}
+""")
+        count = log.count("URL:https://x/A.lean#L1-L80")
+        self.assertGreaterEqual(count, 2)
+        self.assertEqual(log.count("URL:https://"), count)
+
+    def test_unavailable_metadata_and_conflicting_targets(self):
+        _, log = self.compile_tex({"A.lean": SOURCE}, r"""
+\leanref{good}\leanquote[numbers=left]{good}
+""", preamble=r"\leanquotesetup{file=A.lean,repository=https://x}")
+        self.assertIn("Skipping repository link", log)
+        for command, message in [
+            (r"\leanquoteversion", "Lean version unavailable"),
+            (r"\leanquote[link={box,logo}]{good}", "Invalid link targets"),
+            (r"\leanref{missing}", "source location"),
+        ]:
+            with self.subTest(command=command):
+                _, log = self.compile_tex({"A.lean": SOURCE}, command, success=False,
+                                          preamble=r"\leanquotesetup{file=A.lean}")
+                self.assertIn(message, log)
+
     def test_selections(self):
         for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
             with self.subTest(name=name):
@@ -117,7 +203,7 @@ structure X where
 
     def test_invalid_selectors(self):
         for arg in ["lines=0-1", "lines=9-5", "lines=1-300", "line=7", "from=good",
-                    "from=bad,to=good", "lines=5-6,line=5"]:
+                    "from=bad,to=good", "lines=5-6,line=5", "lines={5-6,6-7}", "lines={9-9,5-6}"]:
             with self.subTest(arg=arg):
                 _, log = self.compile_tex({"A.leanquote": export()},
                     r"\leanquote[file=A.leanquote," + arg + "]{}", success=False)

@@ -154,9 +154,16 @@ Use \opt{numbers=left} or \opt{numbers=right} for original line numbers
 and \opt{numbers=none} to hide them. Adjust their appearance with
 \verb|numberstyle=\scriptsize| and \opt{numbersep=1em}.
 
-Load \textsf{hyperref} and set \opt{sourceurl} to enable links. For selective
-linking, put \opt{link=false} after \opt{sourceurl} in setup and use
-\verb|\leanquote[link=true]{Point}|.
+Load \textsf{hyperref} and set \opt{sourceurl} or \opt{repository} to enable
+links. With \opt{link=auto} (the default), each visible number links to its
+line and the logo links to the first declaration. Select targets with
+\opt{link=logo}, \opt{link=numbers} or \verb|link={logo,numbers}|.
+Use \opt{link=false} to disable links and \opt{link=true} to restore automatic
+links. None of these options adds numbers or a logo.
+
+With \opt{link=box}, each page of the box links to the span from the earliest
+to the latest selected line, including gaps. This requires \opt{box=true}
+and excludes separate logo and number links.
 
 \paragraph{Complete example.}
 Compile in the bundled \texttt{example} directory with \texttt{leanquote.sty}
@@ -186,13 +193,36 @@ number to open that exact line. The logo links to \texttt{Point}.
 
 \noindent The second quote hides both numbers and links. Later quotes use
 the setup again. Setting \opt{sourceurl} alone adds nothing to the page.
-Show line numbers, a logo, or both to give readers a link.
+Try \verb|\leanquote[link=box]{Point}| for a larger click target.
 
 For your paper, set \opt{sourceurl} to the GitHub URL of
 your source root, including a trailing slash. Pin the revision for publication.
 The package appends the file path and a fragment such as \verb|#L28|.
 Use repository-relative paths and \opt{project} for the local root. An export
-supplies its recorded source path. The package does not check Git.
+supplies its recorded source path. You choose and check the revision.
+
+\paragraph{Automatic revision links.}
+With a recent export, use
+\begin{latexsrc}
+\leanquotesetup{repository=https://github.com/OWNER/REPO}
+\end{latexsrc}
+The exporter records the Git commit and repository-relative source path.
+If the file differs from the committed copy or metadata is unavailable,
+the package warns and omits the link. This check covers only the quoted file.
+Make sure the commit is published. TeX never runs Git. The last of
+\opt{repository} and \opt{sourceurl} wins.
+
+\paragraph{Inline references.}
+Use unambiguous names in the current file. A configured URL makes these
+references clickable unless you set \opt{link=false}.
+\begin{latexsrc}
+See \leanref{Point} (line \leanquotelines{Point}) and
+\leanref[the adjacency relation]{Adjacent}
+(lines \leanquotelines{Adjacent}).
+\end{latexsrc}
+The line reference prints a single number or a range such as 28--29.
+With a recent export, \verb|Lean~\leanquoteversion| prints the Lean
+version used for that export.
 
 \paragraph{Selecting a passage.}
 Use one selector with an empty name list and \opt{imports=false}.
@@ -207,7 +237,11 @@ includes everything from the beginning of \texttt{Point} through the end of
 \texttt{Adjacent}, including \texttt{Prototile}. Both endpoints must be
 unambiguous and in source order. The last two forms retain comments, blank
 lines, marker lines and proofs regardless of \opt{doc}, \opt{fielddoc} and
-\opt{proof}.
+\opt{proof}. To skip intervening lines, use
+\verb|\leanquote[lines={22-22,28-29}]{}|. Give ranges in increasing order
+without overlaps. Each gap appears as an unnumbered \verb|-- ...| line.
+Verification checks each continuous passage separately and ignores omitted
+declarations.
 
 \begin{center}
 \begin{tabular}{@{}lll@{}}
@@ -251,7 +285,8 @@ Option & Default & Meaning \\
 \opt{numbers} & none & show original line numbers on the left or right \\
 \opt{line}, \opt{lines} & empty & select a declaration or an inclusive range of lines \\
 \opt{from}, \opt{to} & empty & select a passage between named endpoints \\
-\opt{sourceurl}, \opt{link} & empty, false & source URL prefix and link switch \\
+\opt{sourceurl}, \opt{repository} & empty & manual URL prefix or repository for pinned links \\
+\opt{link} & auto & select link targets or disable links \\
 any other key & & passed to \textsf{listings} (e.g.\ \opt{numbersep=1em}) \\
 \bottomrule
 \end{tabular}
@@ -635,7 +670,9 @@ authors on presenting the formal statements of machine-checked results to human 
 \item[0.22 (2026-12-17)] Record declaration and name ranges in v4 exports.
   Verify labels, regions and passages by source location. Add original line
   numbers, source links, location and endpoint selectors, and candidate
-  locations in ambiguity warnings.
+  locations in ambiguity warnings. Support disjoint passages, whole-box
+  links, Git revision links, \cs{leanref}, \cs{leanquotelines} and
+  \cs{leanquoteversion}.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous
