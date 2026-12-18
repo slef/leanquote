@@ -221,6 +221,34 @@ def parse_export(text):
     return headers, entries, snapshot
 
 
+@unittest.skipUnless(shutil.which("git"), "Git is not installed")
+class ProvenanceTests(unittest.TestCase):
+    def test_commit_and_source_state(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / "project"
+            work.mkdir()
+            if toolchain := os.environ.get("LEANQUOTE_LEAN_TOOLCHAIN"):
+                (work / "lean-toolchain").write_text(toolchain + "\n", encoding="utf-8")
+            (work / "lakefile.toml").write_text('name = "demo"\n[[lean_lib]]\nname = "Demo"\n')
+            source = work / "Demo.lean"
+            source.write_text("def x := 1\n")
+            run(work.parent, "git", "init", "-q")
+            run(work, "git", "add", "Demo.lean")
+            run(work, "git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                "commit", "--no-gpg-sign", "-qm", "Fixture")
+            sha = run(work, "git", "rev-parse", "HEAD").strip()
+            for state in ("clean", "dirty"):
+                if state == "dirty":
+                    source.write_text("def x := 2\n")
+                    run(work, "git", "add", "Demo.lean")
+                run(work, "sh", native_path(WRAPPER), "--no-statements", "Demo")
+                headers, _, _ = parse_export((work / ".lake/build/leanquote/Demo.leanquote").read_text())
+                self.assertEqual(headers["@@commit"], sha)
+                self.assertEqual(headers["@@gitpath"], "project/Demo.lean")
+                self.assertEqual(headers["@@gitstate"], state)
+                self.assertRegex(headers["@@lean"], r"^4\.\d+")
+
+
 class ExporterTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

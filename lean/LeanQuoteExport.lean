@@ -7,6 +7,7 @@ optional source argument is checked against Lake, never used to override its res
 The default output is .lake/build/leanquote/<actual source path>.leanquote, independently
 of custom Lake build directories, matching the LaTeX reader's discovery convention.
 
+Version 4 records source positions, Lean version and optional Git provenance.
 Version 3 adds declaration kinds and optional statement views to v2's provenance,
 exact declaration slices, axiom dependencies, and source snapshot. Collecting views
 replays the frontend in an isolated process; --no-statements skips this extra pass.
@@ -305,6 +306,24 @@ def checkMetadata (label value : String) (word := false) : IO Unit := do
   if word && value.toList.any Char.isWhitespace then
     fail s!"unsupported whitespace in {label}: {reprStr value}"
 
+/-- Compare the actual snapshot with the pinned blob. A clean index alone
+does not exclude staged changes, untracked files or checkout filters. -/
+def gitMetadata (srcPath text : String) : IO String := do
+  try
+    let head ← IO.Process.output {cmd := "git", args := #["rev-parse", "--verify", "HEAD"]}
+    let sha := head.stdout.trimAscii.toString
+    unless head.exitCode == 0 && (sha.length == 40 || sha.length == 64) &&
+        sha.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do return ""
+    let gitPrefix ← IO.Process.output {cmd := "git", args := #["rev-parse", "--show-prefix"]}
+    unless gitPrefix.exitCode == 0 do return ""
+    let path := (gitPrefix.stdout.takeWhile (fun c => c != '\n' && c != '\r')).toString ++ srcPath
+    checkMetadata "Git path" path
+    let blob ← IO.Process.output {cmd := "git", args := #["cat-file", "blob", sha ++ ":" ++ path]}
+    let clean := blob.exitCode == 0 && blob.stdout.replace "\r\n" "\n" == text
+    return s!"@@commit {sha}\n@@gitpath {path}\n@@gitstate {if clean then "clean" else "dirty"}\n"
+  catch _ =>
+    return ""
+
 def exportModule (args : List String) : IO Unit := do
   let (statements, args) := match args with
     | "--no-statements" :: rest => (false, rest)
@@ -381,6 +400,8 @@ def exportModule (args : List String) : IO Unit := do
     parent.name != entry.name && parent.name.isPrefixOf entry.name &&
       parent.selection == entry.selection
   let mut out := s!"@@leanquote-export 4\n@@module {mod}\n@@source {srcPath}\n@@olean {oleanPath}\n@@trace {depHash}\n"
+  checkMetadata "Lean version" Lean.versionString
+  out := out ++ s!"@@lean {Lean.versionString}\n" ++ (← gitMetadata srcPath text)
   let mut seen : Std.HashSet Name := {}
   for entry in entries.qsort before do
     checkMetadata "declaration name" entry.name.toString
