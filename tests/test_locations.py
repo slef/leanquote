@@ -349,6 +349,38 @@ structure X where
 """, preamble=r"\usepackage{hyperref}")
         self.assertNotIn("Undefined control sequence", log)
 
+    def test_hyperref_destinations_for_inline_doc(self):
+        source = "/-- Inline. -/ theorem good : True := by trivial"
+        data = f"""@@leanquote-export 4
+@@module A
+@@source A.lean
+@@olean A.olean
+@@trace build-a
+@@begin good
+@@range 1 0 1 {len(source)}
+@@selection 1 23 1 27
+@@whole
+@@axioms
+@@kind theorem
+@@doc /-- Inline. -/
+@@code  theorem good : True := by trivial
+@@end
+@@src {source}
+"""
+        _, log = self.compile_tex({"A.leanquote": data}, r"""
+\leanquote{good}
+\leanquote{good}
+""", preamble=r"""
+\usepackage{hyperref}
+\newcommand\showline[1]{\typeout{ROW:#1:\theHlstnumber}#1}
+\leanquotesetup{file=A.leanquote,doc,numbers=left,numberstyle=\showline,sourceurl=https://x/}
+""")
+        rows = [line for line in log.splitlines() if line.startswith("ROW:1:")]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(len(set(rows)), 4)
+        self.assertNotIn("duplicate destination", log)
+        self.assertNotIn("destination with the same identifier", log)
+
     def test_metadata_and_hidden_doc_numbering(self):
         source = "open Nat in\n/-- doc -/\ntheorem yes : True := by trivial\n"
         _, log = self.compile_tex({"A.lean": source}, r"""

@@ -3535,6 +3535,10 @@
         \int_compare:nNnT \l__leanquote_output_int > {0}
           {
             \cs_set:Npn \thelstnumber { \use:c { l__leanquote_number_ \int_use:N \c@lstnumber } }
+            % Multiple rows can share a source line. Give hyperref a unique
+            % destination even for repeated numbers and unnumbered separators.
+            \cs_set:Npn \theHlstnumber
+              { leanquote.\int_use:N \g__leanquote_count_int .\int_use:N \c@lstnumber }
             \tl_put_right:Nn \l__leanquote_lst_tl { , firstnumber=1 }
           }
       }
