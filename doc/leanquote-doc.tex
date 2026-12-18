@@ -120,7 +120,7 @@ corresponding \texttt{namespace}, by its full name or a dotted suffix. Namespace
 scope are tracked, including escaped components such as \texttt{«A B».foo}. An unknown name
 is an error; an ambiguous short name warns and uses the first match.
 
-With \opt{proof=false}, v3 and v4 exports supply Lean-derived theorem and lemma statements,
+With \opt{proof=false}, current exports supply Lean-derived theorem and lemma statements,
 preserving the author's notation and parameter defaults. For example, from the packaged export:
 
 \begin{latexsrc}
@@ -132,7 +132,7 @@ preserving the author's notation and parameter defaults. For example, from the p
 After simple signatures, \texttt{by} proofs and single references can be hidden.
 Unparenthesized term-control constructs, equation or \texttt{where} proofs, proofs with
 further assignments or branches, and ambiguous term proofs stay complete, with a warning.
-A v3 or v4 theorem without a prepared statement also stays complete. This warning does not change verification marks.
+An exported theorem without a prepared statement also stays complete. This warning does not change verification marks.
 Definitions always keep their bodies. Set \opt{proof=false} in \cs{leanquotesetup} to request
 statement-only output throughout.
 
@@ -148,44 +148,77 @@ for moving arguments such as caption or heading text.
 
 \section{Source locations}
 
-To show the original line numbers, use \opt{numbers=left} or
-\opt{numbers=right}. Numbers follow the source even when several declarations
-are quoted out of order. The following example uses the bundled v3 snapshot.
-Here \opt{sourceurl} points to the example directory on GitHub.
-\begin{latexsrc}
-\leanquote[lines=22-25,numbers=left,verify=false]{}
-\end{latexsrc}
-\leanquote[lines=22-25,numbers=left,verify=false,
-  sourceurl=https://github.com/slef/leanquote/blob/e822177adc5e55ea1b0c17d81f69f61f628f615f/example/]{}
+\textbf{Line numbers and source links are both off by default.}
+Enable either independently for a single quote or with \cs{leanquotesetup}.
+Use \opt{numbers=left} or \opt{numbers=right} for original line numbers
+and \opt{numbers=none} to hide them. Adjust their appearance with
+\verb|numberstyle=\scriptsize| and \opt{numbersep=1em}.
 
-\noindent Use a single selector with an empty name list and \opt{imports=false}.
+Load \textsf{hyperref} and set \opt{sourceurl} to enable links. For selective
+linking, put \opt{link=false} after \opt{sourceurl} in setup and use
+\verb|\leanquote[link=true]{Point}|.
+
+\paragraph{Complete example.}
+Compile in the bundled \texttt{example} directory with \texttt{leanquote.sty}
+and \texttt{leanquote-logo.pdf} on the \TeX{} search path.
+\begin{latexsrc}
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{leanquote}
+\newcommand{\revision}{e822177adc5e55ea1b0c17d81f69f61f628f615f}
+\leanquotesetup{
+  file=TranslationTiling/Abstract.lean,
+  sourceurl=https://github.com/slef/leanquote/blob/\revision/example/,
+  numbers=left, logo=lean
+}
+\begin{document}
+\leanquote{Point, Adjacent}
+\leanquote[numbers=none,link=false]{Prototile}
+\leanquotetrademark
+\end{document}
+\end{latexsrc}
+
+\noindent The first quote jumps from line 22 to line 28. Each declaration
+has its own link, and the logo links to \texttt{Point}.
+\leanquote[numbers=left,logo=lean,
+  sourceurl=https://github.com/slef/leanquote/blob/e822177adc5e55ea1b0c17d81f69f61f628f615f/example/]{Point, Adjacent}
+
+\noindent The second quote hides both numbers and links. Later quotes use
+the setup again. For your paper, set \opt{sourceurl} to the GitHub URL of
+your source root, including a trailing slash. Pin the revision for publication.
+The package appends the file path and a fragment such as \verb|#L28-L29|.
+Use repository-relative paths and \opt{project} for the local root. An export
+supplies its recorded source path. The package does not check Git.
+
+\paragraph{Selecting a passage.}
+Use one selector with an empty name list and \opt{imports=false}.
 \begin{latexsrc}
 \leanquote[line=29]{}
+\leanquote[lines=22-29]{}
 \leanquote[from=Point,to=Adjacent]{}
 \end{latexsrc}
 The first command selects the first enclosing named declaration in source
-order. The second takes the continuous passage from the beginning of
-\texttt{Point} through the end of \texttt{Adjacent}. Each endpoint must be
-unambiguous. Both \opt{lines} and \opt{from}/\opt{to} retain the complete
-passage, including comments, marker lines and proofs, regardless of \opt{doc},
-\opt{fielddoc} and \opt{proof}. Line ranges are inclusive.
+order, here \texttt{Adjacent}. The second takes exactly eight lines. The third
+includes everything from the beginning of \texttt{Point} through the end of
+\texttt{Adjacent}, including \texttt{Prototile}. Both endpoints must be
+unambiguous and in source order. The last two forms retain comments, blank
+lines, marker lines and proofs regardless of \opt{doc}, \opt{fielddoc} and
+\opt{proof}.
 
-For clickable line references, load \textsf{hyperref} and give the URL of the
-source root with a trailing slash. Pin the revision for publication.
-\begin{latexsrc}
-\leanquotesetup{sourceurl=https://github.com/OWNER/REPO/blob/COMMIT/}
-\leanquote[numbers=left,logo=lean]{Point, Prototile}
-\leanquote[link=false]{Tiles}
-\end{latexsrc}
-The URL is followed by the file path (the recorded source path for an export)
-and a fragment such as \verb|#L22-L25|. The logo links to the first selected
-declaration. Use repository-relative paths, with \opt{project} for the local
-root. The author supplies the revision. The package does not check Git.
-
-Source-only positions follow the layout rules below. Use a v4 export for
-Lean's exact positions. With older exports, ordinary named listings retain
-relative numbering and \opt{lines} works on the snapshot. Regenerate the
-export for named links, \opt{line}, and \opt{from}/\opt{to}.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Feature & Direct Lean source & Current export \\
+\midrule
+Numbers, links and selectors & Yes & Yes \\
+Declaration boundaries & Inferred from layout & Reported by Lean \\
+Axiom checks for covered passages & No & Yes \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ambiguity warnings list candidate names and locations. Regenerate older
+exports with \texttt{leanquote-export} to enable all location features.
 
 \section{Options}
 

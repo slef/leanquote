@@ -52,12 +52,12 @@ without a `project` prefix.
 Path options accept expandable macros, evaluated when each quote runs; for example,
 `\leanquotesetup{file=\LeanFile}` can refer to a macro defined or changed later.
 
-With `proof=false`, v3 and v4 exports supply Lean-derived theorem and lemma statements, preserving
+With `proof=false`, current exports supply Lean-derived theorem and lemma statements, preserving
 the author's notation and parameter defaults. Without an export, or with an older export,
 LaTeX hides assignment proofs conservatively after simple signatures, recognizing `by`
 proofs and single references. Unparenthesized term-control constructs, equation or
 `where` proofs, proofs containing further assignments or branches, and ambiguous term proofs
-stay complete, with a warning. A v3 or v4 theorem with no prepared statement also stays complete.
+stay complete, with a warning. An exported theorem with no prepared statement also stays complete.
 This warning does not change verification marks; definitions always keep their bodies.
 
 The Boolean `imports` option prepends the import block once, before the named declarations,
@@ -73,40 +73,69 @@ or build artifacts during a run, rerun LaTeX to pick up the changes.
 
 ### Source locations
 
-```latex
-\leanquote[numbers=left]{Point, Prototile}
-\leanquote[from=Point,to=Prototile]{}  % continuous passage, including comments
-\leanquote[lines=42-57]{}              % inclusive physical source lines
-\leanquote[line=42]{}                  % declaration containing line 42
-```
+**Line numbers and source links are both off by default.** Enable either
+independently, for one quote or with `\leanquotesetup`.
 
-Use one selector with an empty name list and `imports=false`. Both endpoints
-must be unambiguous and in source order. `line` takes the first enclosing
-named declaration in source order. `lines` and `from`/`to` keep the entire
-passage, including blank lines, comments, marker lines and proofs. They do
-not apply `proof=false`, `doc` or `fielddoc`. Ordinary named quotes still do.
+- `numbers=left` or `numbers=right` shows original source lines. Use
+  `numbers=none` to hide them. Customize the appearance with listings options
+  such as `numberstyle=\scriptsize` and `numbersep=1em`.
+- Load `hyperref` and set `sourceurl` to enable links. To link only selected
+  quotes, put `link=false` **after** `sourceurl` in setup, then use
+  `\leanquote[link=true]{Point}`.
 
-`numbers=left` and `numbers=right` show original line numbers, including jumps
-between separately quoted declarations. Customize `numberstyle` and `numbersep`
-as usual. Ambiguous names now report candidate names and locations.
-
-To link to GitHub, load `hyperref` and set the URL of the source root,
-including its trailing slash. Pin the revision for publication.
+Compile this example from the bundled `example/` directory with
+`leanquote.sty` and `leanquote-logo.pdf` on the TeX search path.
 
 ```latex
-\leanquotesetup{sourceurl=https://github.com/OWNER/REPO/blob/COMMIT/}
-\leanquote[numbers=left,logo=lean]{Point, Prototile}
-\leanquote[link=false]{Tiles}
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{leanquote}
+\newcommand{\revision}{e822177adc5e55ea1b0c17d81f69f61f628f615f}
+\leanquotesetup{
+  file=TranslationTiling/Abstract.lean,
+  sourceurl=https://github.com/slef/leanquote/blob/\revision/example/,
+  numbers=left, logo=lean
+}
+\begin{document}
+\leanquote{Point, Adjacent}
+\leanquote[numbers=none,link=false]{Prototile}
+\leanquotetrademark
+\end{document}
 ```
 
-Each link appends the Lean file path and a line fragment such as `#L42-L57`.
-The logo links to the first selected declaration. Use repository-relative
-file paths, with `project` for the local root. For exports the recorded source
-path is used. The URL is supplied by the author and is not checked against Git.
+The first box shows lines **22, 28 and 29**. It links to `L22` and `L28–L29`
+separately, and the logo links to `Point`. The second box omits both numbers
+and links. The next quote inherits the setup again.
 
-Source-only locations follow leanquote's layout rules. Regenerate older
-exports for precise named locations. With v1–v3, ordinary named quotes retain
-listing-relative numbering and `lines` still selects from the snapshot.
+For your paper, replace `sourceurl` with the GitHub URL of your source root,
+including the trailing slash. Pin the revision for publication. Leanquote
+appends the file path and a fragment such as `#L28-L29`. Use a repository-relative
+`file` and set `project` to the local root. With an export, the recorded source
+path is used. Leanquote does not check the revision against Git.
+
+#### Selecting a passage
+
+```latex
+\leanquote[line=29]{}                  % the declaration Adjacent
+\leanquote[lines=22-29]{}              % exactly these eight lines
+\leanquote[from=Point,to=Adjacent]{}   % also includes Prototile
+```
+
+Use one selector with an empty name list and `imports=false`. `line` takes
+the first enclosing named declaration in source order. Named endpoints must
+be unambiguous and in source order. `lines` and `from`/`to` keep the entire
+passage, including blank lines, comments, marker lines and proofs. They ignore
+`proof=false`, `doc` and `fielddoc`. Ordinary named quotes still honor them.
+
+| Feature | Direct Lean source | Current export |
+|---|---|---|
+| Line numbers, links and selectors | Yes | Yes |
+| Declaration boundaries | Inferred from layout | Reported by Lean |
+| Axiom checks for covered passages | No | Yes |
+
+Ambiguity warnings list candidate names and locations. Regenerate older
+exports with `leanquote-export` to enable all location features.
 
 ### Quoting context and custom snippets
 
@@ -252,7 +281,7 @@ Nothing is added to your Lean project.
 The exporter requires modules configured in a Lake `lean_lib`, with source and build
 paths inside the project. Its output directory mirrors each module's actual source path.
 
-Generating v3 and v4 statement views runs an additional, isolated Lean frontend pass. It respects
+Generating statement views runs an additional, isolated Lean frontend pass. It respects
 local notation and command scopes, and can repeat `#eval` and other compile-time effects.
 Use `leanquote-export --no-statements MODULE [MODULE ...]` to skip this pass. The export
 still contains full source, exact ranges, and axiom data; `proof=false` retains full theorems
@@ -291,7 +320,7 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `verify=<mode>` | `auto` | `auto`: check available source/build/export metadata; `true`: also mark missing compiled files UNVERIFIED; `false`: disable verification (old name: `check`) |
 | `root=<dir>/` | empty | prefix for an explicit export's recorded source path |
 | `source=<path>` | from export | complete source path overriding an explicit export's recorded path |
-| any other key | | passed to listings (e.g. `numbers=left`); setup settings follow the same group scope |
+| any other key | | passed to listings (e.g. `numbersep=1em`); setup settings follow the same group scope |
 
 ## Lean listing format
 
