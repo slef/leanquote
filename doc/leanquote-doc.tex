@@ -123,7 +123,8 @@ lines. For instance, \verb|\leanquote[imports]{}| gives:
 (\texttt{TranslationTiling.Abstract.Tiles}). A qualified name matches a declaration inside the
 corresponding \texttt{namespace}, by its full name or a dotted suffix. Namespace and section
 scope are tracked, including escaped components such as \texttt{«A B».foo}. An unknown name
-is an error; an ambiguous short name warns and uses the first match.
+is an error. An ambiguous short name warns and uses the first match,
+or raises an error with \opt{verify=strict}.
 
 With \opt{proof=false}, current exports supply Lean-derived theorem and lemma statements,
 preserving the author's notation and parameter defaults. For example, from the packaged export:
@@ -163,7 +164,8 @@ lines, even with numbers hidden. Change the background with
 \opt{highlightcolor=blue!10}. Hidden lines stay hidden.
 Numbering and highlighting named declarations require direct source or
 a current export. Use \opt{lines} in place of the unsupported
-\textsf{listings} option \opt{firstline} to preserve source positions.
+\textsf{listings} options \opt{firstline}, \opt{linerange} and
+\opt{emptylines} to preserve source positions.
 
 Load \textsf{hyperref} and set \opt{sourceurl} or \opt{repository} to enable
 links. With \opt{link=auto} (the default), each visible number links to its
@@ -269,7 +271,7 @@ includes everything from the beginning of \texttt{Point} through the end of
 unambiguous and in source order. The last two forms retain comments, blank
 lines, marker lines and proofs regardless of \opt{doc}, \opt{fielddoc} and
 \opt{proof}. To skip intervening lines, use
-\verb|\leanquote[lines={22-22,28-29}]{}|. Give ranges in increasing order
+\verb|\leanquote[lines={22,28-29}]{}|. Give lines and ranges in increasing order
 without overlaps. Each gap appears as an unnumbered \verb|-- ...| line.
 Verification checks each continuous passage separately and ignores omitted
 declarations.
@@ -311,6 +313,9 @@ Option & Default & Meaning \\
 \opt{project=}\meta{dir}\texttt{/} & empty & root of the Lake project \\
 \opt{olean=}\meta{file} & & compiled file to compare with, if not at the standard place \\
 \opt{verify=}\meta{mode} & \texttt{auto} & \texttt{auto}, \texttt{true}, \texttt{strict} or \texttt{false} (Section~\ref{sec:compiled}) \\
+\opt{export} & auto & automatic discovery, \opt{required} or \opt{never} \\
+\opt{allowaxioms} & empty & exact additional axiom names to accept \\
+\opt{summary} & auto & compact verification log, \opt{full} or \opt{false} \\
 \opt{root=}\meta{dir}\texttt{/} & empty & prefix for an explicit export's recorded source path \\
 \opt{source=}\meta{path} & from export & complete source path overriding an explicit export's recorded path \\
 \opt{numbers} & none & show original line numbers on the left or right \\
@@ -534,10 +539,43 @@ The \opt{verify} option chooses how strict to be:
 \bottomrule
 \end{tabular}
 \end{center}
-For publication builds, \verb|\leanquotesetup{verify=strict}| applies the
-checks of \opt{verify=true} and raises a LaTeX error on every quote that
-would receive a badge. Use \texttt{-halt-on-error} to stop at the first
-failure. Declaration-level axiom checks still require an export.
+For publication builds with local Lean artifacts, regenerate the exports
+and compile with \texttt{-halt-on-error} and the following settings.
+\begin{latexsrc}
+\leanquotesetup{export=required,verify=strict,summary=full}
+\end{latexsrc}
+\opt{verify=strict} applies the checks of \opt{verify=true} and raises
+an error for ambiguous names and every quote that would receive a badge.
+Put separate commands on separate lines. Leanquote treats a context
+command sharing a line with another command conservatively, even when
+the second command has no name.
+
+\opt{export=auto} uses a current matching export if available and otherwise
+reads the source. \opt{export=never} skips discovery for \texttt{.lean}
+files. Explicit \texttt{.leanquote} inputs still work.
+\opt{export=required} rejects missing, stale or unrelated exports even with
+\opt{verify=false}. A portable explicit export needs no local source.
+
+Use \verb|allowaxioms={MyProject.assumption,Other.fact}| to accept specific
+additional axioms by full name. Each list replaces the inherited list.
+Clear it with \verb|allowaxioms={}|. The list cannot excuse \texttt{sorryAx}.
+
+\paragraph{Verification summary.}
+At the end of the run, \opt{summary=auto} lists results by input file,
+including Lean and Git metadata when available, problems and any allowed
+axioms used. A build check alone does not establish axiom dependencies.
+\begin{verbatim}
+leanquote summary: quotes 2, declarations 3 (2 unique), files 1
+ Geometry.leanquote (export)
+ axiom checks passed: 2, warnings: 1
+ Quote 2: Geometry.main -- USES SORRY
+\end{verbatim}
+Repeated declarations count separately, with unique declarations counted
+within each input. Complete declarations in exported passages count
+individually. Context and uncovered snippets receive separate results.
+\opt{summary=full} lists each item. \opt{summary=false} excludes quotes
+from the summary without changing their verification. Inline references
+do not count as quotes.
 
 The default catches the common mistakes of editing the Lean file or breaking its build and then
 recompiling the paper. With no compiled file, it writes a note to the log
@@ -715,6 +753,8 @@ authors on presenting the formal statements of machine-checked results to human 
   \cs{leanquoteversion}. Add \cs{leanquotecommit}, per-reference file
   selection, \opt{hypertarget}, line highlighting and \opt{verify=strict}. Check export
   ranges against the snapshot and preserve line positions across comments.
+  Add \opt{export}, \opt{summary}, \opt{allowaxioms} and single-line selectors.
+  Check statement headers and guard against shared-line context exemptions.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous

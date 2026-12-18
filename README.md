@@ -169,7 +169,7 @@ See \leanquoteref[file=Geometry.lean,text={the facet definition}]{Facet}
 ```latex
 \leanquote[line=29]{}                  % the declaration Adjacent
 \leanquote[lines=22-29]{}              % exactly these eight lines
-\leanquote[lines={22-22,28-29}]{}      % skip the intervening lines
+\leanquote[lines={22,28-29}]{}         % skip the intervening lines
 \leanquote[from=Point,to=Adjacent]{}   % also includes Prototile
 ```
 
@@ -178,7 +178,7 @@ the first enclosing named declaration in source order. Named endpoints must
 be unambiguous and in source order. `lines` and `from`/`to` keep the entire
 passage, including blank lines, comments, marker lines and proofs. They ignore
 `proof=false`, `doc` and `fielddoc`. Ordinary named quotes still honor them.
-Give multiple ranges in increasing order without overlaps. A gap appears as
+Mix single lines and ranges in increasing order without overlaps. A gap appears as
 an unnumbered `-- ...` line. Verification checks each continuous passage
 separately, ignoring omitted declarations.
 
@@ -191,8 +191,8 @@ separately, ignoring omitted declarations.
 Ambiguity warnings list candidate names and locations. Regenerate older
 exports with `leanquote-export` to enable all location features.
 Numbering and highlighting named declarations require direct source or a
-current export. Use `lines` in place of the unsupported listings option
-`firstline` so the displayed numbers and links match the source.
+current export. Use `lines` in place of the unsupported listings options
+`firstline`, `linerange` and `emptylines` to preserve source positions.
 
 ### Quoting context and custom snippets
 
@@ -255,7 +255,8 @@ shell escape:
   `«A B».foo`. Nested comments and strings are skipped when
   finding declarations; bracketed terms (including syntax quotations) stay with their enclosing
   declaration. Namespace/section scope is tracked. An unknown name is an error,
-  an ambiguous short name a warning, with the first match used.
+  an ambiguous short name a warning, with the first match used. With
+  `verify=strict`, ambiguous names are errors too.
 - **What has Lean checked?** Quotes get a red mark in the corner of their box
   (and a warning in the log) when they are not known to be fully checked:
   - **UNVERIFIED**: the `.lean` file is newer than its compiled `.olean`, or its last `lake build`
@@ -270,8 +271,10 @@ shell escape:
     `verify=true`. Plain source quotes under `verify=auto` never get this mark.
     Imports, variables, universes, `open`, `include`, `omit`, notation and the
     diagnostic commands `#check`, `#print`, `#reduce` and `#eval` are exempt,
-    even when labeled. A region is exempt if it contains only these commands,
-    comments and blank lines. With v4, labels, regions and passages also
+    even when labeled. Put commands on separate lines. A second command on
+    the same line can invalidate the exemption. A region is exempt if it
+    contains only these commands, comments and blank lines. With v4,
+    labels, regions and passages also
     use the axiom lists of fully contained declarations. An incomplete
     declaration or unexplained code keeps the mark. Stronger warnings such
     as **USES SORRY** take priority.
@@ -284,10 +287,46 @@ shell escape:
   Without an export, a `sorry` in an imported file is not seen.
   `verify=false` disables verification marks and axiom/build checks.
 
-  For publication builds, `\leanquotesetup{verify=strict}` runs the same
-  checks as `verify=true` and raises a LaTeX error for every quote that
-  would receive a badge. Use `-halt-on-error` to stop at the first failure.
-  Strict mode still needs an export to check declaration-level axioms.
+### Publication checks and log summary
+
+For CI with a local Lean build, regenerate exports and compile with
+`-halt-on-error` and the following setup.
+
+```latex
+\leanquotesetup{export=required,verify=strict,summary=full}
+```
+
+- `export=auto` (default) uses a matching current export if available and
+  otherwise reads the Lean source. `export=never` skips automatic discovery.
+  An explicitly selected `.leanquote` file still opens.
+- `export=required` rejects missing, stale or unrelated exports even with
+  `verify=false`. A portable explicit export works without a local source.
+- `verify=strict` applies the checks of `verify=true` and turns badges and
+  ambiguous names into errors. By itself it still permits source-only
+  lookup. Pair it with `export=required` to require declaration-level data.
+- `allowaxioms={MyProject.assumption,Other.fact}` accepts exactly those
+  additional fully qualified axiom names. The list replaces any inherited
+  list for that quote. Clear it with `allowaxioms={}`. It cannot excuse
+  `sorryAx`. Allowed dependencies are identified in the summary.
+
+`summary=auto` prints per-file results at the end of the log, including
+Lean and Git metadata when available. For example,
+
+```text
+leanquote summary: quotes 2, declarations 3 (2 unique), files 1
+ Geometry.leanquote (export)
+ axiom checks passed: 2, warnings: 1
+ Quote 2: Geometry.main -- USES SORRY
+```
+
+`summary=full` lists each item, including successful checks. `summary=false`
+excludes quotes from the summary without changing verification or warnings.
+Counts distinguish declaration occurrences from unique declarations within
+each input. Complete declarations in exported passages count individually.
+Context commands and uncovered snippets have separate results. A current
+compiled source without export data counts as a build check only. Disabled
+checks and missing builds in source-only auto mode count as unchecked.
+Inline references do not count as quotes.
 
 ### Publishing: arXiv, CI, Overleaf
 
@@ -298,7 +337,7 @@ include `leanquote-logo.pdf` alongside `leanquote.sty`.
 Without compiled files or exports,
 the default `verify=auto` does not mark quotes UNVERIFIED. Do the check where Lean is built:
 run `lake build`, compile the paper locally, check for leanquote warnings and UNVERIFIED marks,
-then upload. If CI builds Lean, use `verify=true` there to catch missing compiled files too.
+then upload. Use the publication checks above when CI also builds Lean and generates exports.
 Portable exports can still report USES SORRY or EXTRA AXIOMS without a local Lean build.
 
 ### Optional: Lean-derived exports with `leanquote-export`
@@ -334,7 +373,9 @@ name `@@selection` as start line, start column, end line and end column.
 Lines start at 1, columns count Unicode code points from 0 and the end is
 exclusive. `@@whole` records that the declaration occupies its boundary
 lines apart from whitespace or a trailing line comment. Only these entries
-can establish full line coverage. Earlier exports keep their previous
+can establish full line coverage. When syntax replay finds several commands
+on one line, `@@mixed` records those line numbers so a context command cannot
+hide a declaration. Earlier exports keep their previous
 verification behavior for labeled snippets and regions.
 
 Older v1 exports remain readable but are marked UNVERIFIED until regenerated.
@@ -383,6 +424,9 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `stringstyle=<commands>` | from style | font/color commands for string and character literals; default `\color{leanquotestring}` |
 | `project=<dir>/` | empty | root of the Lake project; `.lean` paths are relative to it |
 | `olean=<file>` | | the compiled file to compare with, if not at the standard place |
+| `export` | auto | automatic discovery, `required` or `never` |
+| `allowaxioms` | empty | exact additional axiom names to accept |
+| `summary` | auto | compact log, `full` or `false` |
 | `verify=<mode>` | `auto` | `auto` checks available metadata, `true` also marks missing builds, `strict` turns badges into errors, `false` disables verification (old name `check`) |
 | `root=<dir>/` | empty | prefix for an explicit export's recorded source path |
 | `source=<path>` | from export | complete source path overriding an explicit export's recorded path |

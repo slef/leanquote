@@ -76,6 +76,11 @@
 \int_new:N \l__leanquote_stop_int
 \int_new:N \l__leanquote_output_int
 \str_new:N \l__leanquote_raw_str
+\tl_new:N \l_leanquote_export_tl
+\tl_new:N \l_leanquote_summary_tl
+\clist_new:N \l_leanquote_allow_clist
+\msg_new:nnn {leanquote}{filter} { Incompatible~listings~option~#1.~Use~lines=~to~preserve~source~positions. }
+\msg_new:nnn {leanquote}{required} { A~matching,~current~export~is~required~for~#1. }
 \keys_define:nn { leanquote }
   {
     from .tl_set:N = \l_leanquote_from_tl ,
@@ -125,6 +130,15 @@
     highlight .clist_set:N = \l_leanquote_highlight_clist ,
     highlightcolor .tl_set:N = \l_leanquote_highlightcolor_tl ,
     highlightcolor .initial:n = yellow!25 ,
+    export .choices:nn = {auto,required,never}
+      { \tl_set_eq:NN \l_leanquote_export_tl \l_keys_choice_tl },
+    export .initial:n = auto,
+    summary .choices:nn = {auto,full,false}
+      { \tl_set_eq:NN \l_leanquote_summary_tl \l_keys_choice_tl },
+    summary .initial:n = auto,
+    allowaxioms .code:n = { \clist_set:Ne \l_leanquote_allow_clist { \tl_to_str:n {#1} } },
+    linerange .code:n = { \msg_error:nnn {leanquote}{filter}{linerange} },
+    emptylines .code:n = { \msg_error:nnn {leanquote}{filter}{emptylines} },
     firstline .code:n = { \msg_error:nn {leanquote}{firstline} },
     verify .choices:nn = { true , false , auto , strict }
       { \tl_set_eq:NN \l_leanquote_verify_tl \l_keys_choice_tl } ,
@@ -163,7 +177,7 @@
 \msg_new:nnn { leanquote } { not-found }
   { Lean~declaration~`#1'~not~found~in~#2. }
 \msg_new:nnn { leanquote } { ambiguous }
-  { Lean~name~`#1'~matches~several~declarations~in~#2;~using~the~first.~
+  { Lean~name~`#1'~matches~several~declarations~in~#2.~
     Use~a~fully~qualified~name.#3 }
 \msg_new:nnn { leanquote } { no-file }
   { File~`#1'~not~found. }
@@ -1264,6 +1278,9 @@
 \bool_new:N \l__leanquote_covered_bool
 \bool_new:N \l__leanquote_passage_bool
 \tl_new:N \l__leanquote_saved_name_tl
+\int_new:N \l__leanquote_span_int
+\bool_new:N \l__leanquote_span_hit_bool
+\bool_new:N \l__leanquote_gap_bool
 \cs_new_protected:Npn \__leanquote_hit:n #1
   {
     \bool_if:nT {
@@ -1272,19 +1289,26 @@
       \cs_if_exist_p:c {#1 axioms} }
       {
         \cs_if_exist:cT {#1 whole} { \bool_set_true:N \l__leanquote_covered_bool }
-        % The range index visits a declaration once per covered line.
-        % This local flag expires at the end of the quote.
-        \cs_if_exist:cF {#1 checked}
+        % Count once per span, even if repeated in another selection.
+        \bool_set_true:N \l__leanquote_span_hit_bool
+        \str_if_eq:eeF { \use:c {#1 checked} } { \int_use:N \l__leanquote_span_int }
           {
-            \cs_set:cpn {#1 checked} {}
+            \cs_set:cpe {#1 checked} { \int_use:N \l__leanquote_span_int }
             \str_set_eq:Nc \l__leanquote_name_str {#1 named}
-            \exp_args:Nv \__leanquote_axioms:n {#1 axioms}
+            \tl_clear:N \l__leanquote_allowed_tl
+            \bool_if:nT { \l_leanquote_check_bool && \l__leanquote_export_axioms_bool }
+              { \exp_args:Nv \__leanquote_axioms:n {#1 axioms} }
+            \bool_set_true:N \l__leanquote_hasaxioms_bool
+            \__leanquote_report_decl:n {#1}
           }
       }
   }
 \cs_new_protected:Npn \__leanquote_verify_span:
   {
-    \bool_if:nT { \l_leanquote_check_bool && \l__leanquote_locations_bool && \l__leanquote_export_axioms_bool }
+    \bool_set_false:N \l__leanquote_span_hit_bool
+    \bool_set_false:N \l__leanquote_gap_bool
+    \int_incr:N \l__leanquote_span_int
+    \bool_if:NT \l__leanquote_locations_bool
       {
         \tl_set_eq:NN \l__leanquote_saved_name_tl \l__leanquote_name_str
         \int_step_inline:nnn { \l__leanquote_start_int } { \l__leanquote_stop_int }
@@ -1293,10 +1317,36 @@
             \cs_if_exist:cT { \l__leanquote_index_str hits/##1 }
               { \use:c { \l__leanquote_index_str hits/##1 } }
             \bool_if:nT { ! \l__leanquote_covered_bool && \cs_if_exist_p:c { \l__leanquote_raw_str needs/##1 } }
-              { \bool_set_true:N \l__leanquote_missing_axioms_bool }
+              { \bool_set_true:N \l__leanquote_gap_bool }
           }
         \str_set_eq:NN \l__leanquote_name_str \l__leanquote_saved_name_tl
       }
+    \bool_if:NF \l__leanquote_locations_bool
+      {
+        \bool_if:NTF \l__leanquote_passage_bool
+          {
+            \int_step_inline:nnn { \l__leanquote_start_int } { \l__leanquote_stop_int }
+              { \cs_if_exist:cT { \l__leanquote_raw_str needs/##1 }
+                  { \bool_set_true:N \l__leanquote_gap_bool } }
+          }
+          { \bool_set_true:N \l__leanquote_gap_bool }
+      }
+    \tl_clear:N \l__leanquote_allowed_tl
+    \tl_set:Ne \l__leanquote_detail_tl
+      { \bool_if:NTF \l__leanquote_passage_bool
+          { lines~\int_use:N \l__leanquote_start_int - \int_use:N \l__leanquote_stop_int }
+          { \l__leanquote_name_str } }
+    \bool_if:NTF \l__leanquote_gap_bool
+      {
+        \bool_set_true:N \l__leanquote_missing_axioms_bool
+        \bool_if:nTF { \l_leanquote_check_bool && ( \l__leanquote_useexport_bool ||
+          \str_if_eq_p:Vn \l_leanquote_verify_tl {true} ) }
+          { \__leanquote_report_row:nnn {warnings}{\l__leanquote_detail_tl}
+              { \bool_if:NTF \l__leanquote_file_unverified_bool {UNVERIFIED}{SOURCE~ONLY} } }
+          { \__leanquote_report_row:nnn {unchecked}{\l__leanquote_detail_tl}{no~axiom~check} }
+      }
+      { \bool_if:NF \l__leanquote_span_hit_bool
+          { \__leanquote_report_row:nnn {exempt}{\l__leanquote_detail_tl}{context} } }
   }
 \cs_new_protected:Npn \__leanquote_bounds:
   {
@@ -1341,10 +1391,12 @@
           { \msg_error:nnV {leanquote}{location}\l_leanquote_lines_tl }
         \clist_map_inline:Nn \l__leanquote_ranges_clist
           {
-            \regex_extract_once:nnNTF { \A (\d+) \s* - \s* (\d+) \Z } {##1} \l_tmpa_seq
+            \regex_extract_once:nnNTF { \A (\d+) (?: \s* - \s* (\d+) )? \Z } {##1} \l_tmpa_seq
               {
                 \int_set:Nn \l__leanquote_left_int { \seq_item:Nn \l_tmpa_seq {2} }
-                \int_set:Nn \l__leanquote_right_int { \seq_item:Nn \l_tmpa_seq {3} }
+                \tl_set:Ne \l_tmpa_tl { \seq_item:Nn \l_tmpa_seq {3} }
+                \int_set:Nn \l__leanquote_right_int
+                  { \tl_if_empty:NTF \l_tmpa_tl { \l__leanquote_left_int } { \l_tmpa_tl } }
                 \bool_if:nF { \int_compare_p:n {
                   \l__leanquote_stop_int < \l__leanquote_left_int <= \l__leanquote_right_int } }
                   { \msg_error:nnn {leanquote}{location}{##1} }
@@ -1379,11 +1431,6 @@
     \int_step_inline:nnn { \l__leanquote_start_int } { \l__leanquote_stop_int }
       {
         \seq_put_right:Nv \l__leanquote_buf_seq { \l__leanquote_raw_str raw/##1 }
-        \cs_if_exist:cT { \l__leanquote_raw_str needs/##1 }
-          {
-            \bool_if:NF \l__leanquote_locations_bool
-              { \bool_set_true:N \l__leanquote_missing_axioms_bool }
-          }
       }
     \__leanquote_verify_span:
     \__leanquote_flush:
@@ -1391,12 +1438,15 @@
 % ---------------------------------------------------------------- .leanquote exports
 % `@@axioms a b c` line of an export: flag sorry and axioms beyond the standard three.
 \tl_new:N \l__leanquote_axlist_tl
+\tl_new:N \l__leanquote_allowed_tl
 \tl_new:N \l__leanquote_extra_tl
 \seq_new:N \l__leanquote_axnames_seq
 \cs_generate_variant:Nn \regex_split:nnN { nV }
 \cs_new_protected:Npn \__leanquote_axioms:n #1
   {
+    \bool_set_false:N \l__leanquote_item_sorry_bool
     \tl_set:Ne \l__leanquote_axlist_tl { \str_range:nnn {#1} {10} {-1} }
+    \tl_clear:N \l__leanquote_allowed_tl
     \tl_clear:N \l__leanquote_extra_tl
     \regex_split:nVN { \s+ } \l__leanquote_axlist_tl \l__leanquote_axnames_seq
     \seq_map_inline:Nn \l__leanquote_axnames_seq
@@ -1409,11 +1459,16 @@
             { Quot.sound } { }
             { sorryAx }
               {
+                \bool_set_true:N \l__leanquote_item_sorry_bool
                 \bool_set_true:N \l__leanquote_sorrydecl_bool
                 \msg_warning:nnV { leanquote } { sorry-decl } \l__leanquote_name_str
               }
           }
-          { \tl_put_right:Nn \l__leanquote_extra_tl { ##1 ~ } }
+          {
+            \clist_if_in:NnTF \l_leanquote_allow_clist {##1}
+              { \tl_put_right:Nn \l__leanquote_allowed_tl { ##1 ~ } }
+              { \tl_put_right:Nn \l__leanquote_extra_tl { ##1 ~ } }
+          }
       }
     \tl_trim_spaces:N \l__leanquote_extra_tl
     \tl_if_blank:VF \l__leanquote_extra_tl
@@ -1454,6 +1509,25 @@
               { \msg_error:nnV { leanquote } { export-payload } \l__leanquote_file_str }
           }
       }
+  }
+\msg_new:nnn {leanquote}{statement}
+  { Exported~statement~does~not~match~the~declaration~header~of~#1. }
+\str_new:N \l__leanquote_view_str
+\str_new:N \l__leanquote_full_str
+% Compare the exact header, including newlines inside string literals. Lean
+% emits " := ..." for assignment, equation and where-style proofs alike.
+\cs_new_protected:Npn \__leanquote_validate_statement:NN #1#2
+  {
+    \str_set:Ne \l__leanquote_view_str { \exp_args:NNe \seq_use:Nn #1 {\iow_newline:} }
+    \str_set:Ne \l__leanquote_full_str { \exp_args:NNe \seq_use:Nn #2 {\iow_newline:} }
+    \regex_replace_once:nnN { \x{20} := \x{20} \.\.\. \Z } {} \l__leanquote_view_str
+    \str_if_eq:eeF { \l__leanquote_view_str }
+      { \str_range:Nnn \l__leanquote_full_str {1}{\str_count:N \l__leanquote_view_str} }
+      { \msg_error:nne {leanquote}{statement}{ \use:c { \l__leanquote_entry_tl named } } }
+    \str_set:Ne \l__leanquote_full_str
+      { \str_range:Nnn \l__leanquote_full_str { \str_count:N \l__leanquote_view_str + 1 } {-1} }
+    \regex_match:nVF { \A \s* (?: := | \| | where \b ) } \l__leanquote_full_str
+      { \msg_error:nne {leanquote}{statement}{ \use:c { \l__leanquote_entry_tl named } } }
   }
 \cs_new_protected:Npn \__leanquote_from_export:
   {
@@ -1496,7 +1570,10 @@
             \tl_set:Ne \l_tmpa_tl { \seq_use:Nn \l__leanquote_statement_seq {} }
             \tl_if_blank:VTF \l_tmpa_tl
               { \__leanquote_proof_warning: }
-              { \seq_set_eq:NN \l__leanquote_export_code_seq \l__leanquote_statement_seq }
+              {
+                \__leanquote_validate_statement:NN \l__leanquote_statement_seq \l__leanquote_export_code_seq
+                \seq_set_eq:NN \l__leanquote_export_code_seq \l__leanquote_statement_seq
+              }
           }
       }
     \cs_if_exist:cT { \l__leanquote_index_str prefixes }
@@ -1740,7 +1817,8 @@
               }
           }
       }
-    \msg_warning:nneee {leanquote}{ambiguous} { \l__leanquote_name_str }
+    \bool_if:NTF \l__leanquote_strict_bool { \msg_error:nneee } { \msg_warning:nneee }
+      {leanquote}{ambiguous} { \l__leanquote_name_str }
       { \l__leanquote_file_str } { \l__leanquote_candidates_tl }
   }
 \cs_new_protected:Npn \__leanquote_find:n #1
@@ -2357,6 +2435,25 @@
               }
           }
       }
+    \cs_if_exist:cT { \l__leanquote_index_str mixed/ \int_use:N \l__leanquote_lineno_int }
+      {
+        \bool_if:NT \l__leanquote_inside_bool
+          { \cs_undefine:c { \l__leanquote_entry_tl context_only } }
+        \bool_set_false:N \l__leanquote_region_context_bool
+        \cs_gset:cpn { \l__leanquote_index_str needs/ \int_use:N \l__leanquote_lineno_int } {}
+      }
+    % Lean may parse another command on the same line. Never extend a
+    % context exemption to a declaration (including anonymous examples).
+    % The lexer has already masked comments, strings and escaped names.
+    \bool_if:nT { \l__leanquote_inside_bool && \cs_if_exist_p:c { \l__leanquote_entry_tl context_only } }
+      {
+        \regex_match:nVT { (?:\A|\s|[\)\]\}]) (?:example|def|abbrev|theorem|lemma|instance|axiom|opaque|
+          structure|inductive|coinductive|class|mutual|sorry|admit) (?:\s|\Z|[:\(\[\{]) } \l__leanquote_code_str
+          {
+            \cs_undefine:c { \l__leanquote_entry_tl context_only }
+            \bool_set_false:N \l__leanquote_region_context_bool
+          }
+      }
     % Track non-comment lines requiring coverage, including unknown commands.
     \bool_if:NT \l__leanquote_import_stop_bool
       {
@@ -2741,6 +2838,12 @@
                       { \seq_item:Nn \l__leanquote_metadata_seq {3} }
                   }
               }
+            \regex_extract_once:nnNT { \A @@mixed \s+ ([0-9,]+) \Z } {##1} \l__leanquote_metadata_seq
+              {
+                \tl_set:Ne \l_tmpa_tl { \seq_item:Nn \l__leanquote_metadata_seq {2} }
+                \exp_args:NV \clist_map_inline:nn \l_tmpa_tl
+                  { \cs_gset:cpn { \l__leanquote_index_str snapshot/mixed/####1 } {} }
+              }
             \regex_match:nnT { \A @@source\x{20} } {##1}
               { \str_set:Ne \l__leanquote_recorded_source_str { \str_range:nnn {##1} {10} {-1} } }
             \regex_match:nnT { \A @@olean\x{20} } {##1}
@@ -2964,19 +3067,136 @@
   }
 \cs_generate_variant:Nn \__leanquote_export_fresh:nn { VV }
 
+% ---------------------------------------------------------------- run summary
+% Freeze results while each quote's verification policy and file are in scope.
+\seq_new:N \g__leanquote_files_seq
+\int_new:N \g__leanquote_quotes_int
+\int_new:N \g__leanquote_declarations_int
+\int_new:N \g__leanquote_unique_int
+\bool_new:N \l__leanquote_file_unverified_bool
+\bool_new:N \l__leanquote_report_warning_bool
+\bool_new:N \l__leanquote_report_bool
+\bool_new:N \l__leanquote_item_sorry_bool
+\tl_new:N \l__leanquote_report_tl
+\tl_new:N \l__leanquote_detail_tl
+\tl_new:N \l__leanquote_result_tl
+\clist_const:Nn \c__leanquote_results_clist
+  { axiom~checks~passed, build~only, unchecked, exempt, warnings }
+\cs_new_protected:Npn \__leanquote_report_begin:
+  {
+    \bool_set_eq:NN \l__leanquote_file_unverified_bool \l__leanquote_unverified_bool
+    \bool_set_false:N \l__leanquote_report_warning_bool
+    \bool_set:Nn \l__leanquote_report_bool { ! \str_if_eq_p:Vn \l_leanquote_summary_tl {false} }
+    \bool_if:NT \l__leanquote_report_bool
+      {
+        \int_gincr:N \g__leanquote_quotes_int
+        \tl_set:Ne \l__leanquote_report_tl { \l__leanquote_index_str report/ }
+        \seq_if_exist:cF { \l__leanquote_report_tl rows }
+          {
+            \seq_gput_right:NV \g__leanquote_files_seq \l__leanquote_report_tl
+            \seq_new:c { \l__leanquote_report_tl rows }
+            \cs_gset:cpe { \l__leanquote_report_tl title }
+              {
+                \bool_if:NTF \l__leanquote_useexport_bool
+                  {
+                    \l__leanquote_export_str \c_space_tl (export)
+                    \cs_if_exist:cT { \l__leanquote_index_str meta/lean }
+                      { ,~Lean~\use:c { \l__leanquote_index_str meta/lean } }
+                    \cs_if_exist:cT { \l__leanquote_index_str meta/commit }
+                      { ,~commit~\str_range:enn { \use:c { \l__leanquote_index_str meta/commit } } {1}{8}
+                        \cs_if_exist:cT { \l__leanquote_index_str meta/gitstate }
+                          { ~(\use:c { \l__leanquote_index_str meta/gitstate }) } }
+                  }
+                  { \l__leanquote_file_str \c_space_tl (source) }
+              }
+            \clist_map_inline:Nn \c__leanquote_results_clist
+              { \cs_gset:cpn { \l__leanquote_report_tl ##1 } {0} }
+          }
+      }
+  }
+\cs_new_protected:Npn \__leanquote_report_row:nnn #1#2#3
+  {
+    \bool_if:NT \l__leanquote_report_bool
+      {
+        \str_if_eq:eeT {#1}{warnings} { \bool_set_true:N \l__leanquote_report_warning_bool }
+        \cs_gset:cpe { \l__leanquote_report_tl #1 }
+          { \int_eval:n { 1 + \use:c { \l__leanquote_report_tl #1 } } }
+        \bool_if:nT { \str_if_eq_p:Vn \l_leanquote_summary_tl {full} ||
+          \str_if_eq_p:ee {#1}{warnings} || ! \tl_if_empty_p:N \l__leanquote_allowed_tl }
+          { \seq_gput_right:ce { \l__leanquote_report_tl rows }
+              { Quote~\int_use:N \g__leanquote_count_int :~#2~--~#3 } }
+      }
+  }
+\cs_new_protected:Npn \__leanquote_report_decl:n #1
+  {
+    \bool_if:NT \l__leanquote_report_bool
+      {
+        \int_gincr:N \g__leanquote_declarations_int
+        \cs_if_exist:cF {#1 reported}
+          { \cs_gset:cpn {#1 reported} {} \int_gincr:N \g__leanquote_unique_int }
+        \tl_set:Nn \l__leanquote_result_tl {warnings}
+        \tl_set:Nn \l__leanquote_detail_tl {UNVERIFIED}
+        \bool_case:nF
+          {
+            { ! \l_leanquote_check_bool }
+              { \tl_set:Nn \l__leanquote_result_tl {unchecked} \tl_set:Nn \l__leanquote_detail_tl {checks~disabled} }
+            { \l__leanquote_file_unverified_bool ||
+              ( \l__leanquote_useexport_bool && ! \l__leanquote_hasaxioms_bool ) } {}
+            { ! \l__leanquote_useexport_bool }
+              {
+                \str_case:Vn \l__leanquote_status_tl
+                  {
+                    {y} { \tl_set:Nn \l__leanquote_detail_tl {SORRY~IN~FILE} }
+                    {o} { \tl_set:Nn \l__leanquote_result_tl {build~only}
+                          \tl_set:Nn \l__leanquote_detail_tl {compiled~file~current} }
+                    {n} { \tl_set:Nn \l__leanquote_result_tl {unchecked}
+                          \tl_set:Nn \l__leanquote_detail_tl {no~compiled~file} }
+                  }
+              }
+            { \l__leanquote_item_sorry_bool } { \tl_set:Nn \l__leanquote_detail_tl {USES~SORRY} }
+            { ! \tl_if_empty_p:N \l__leanquote_extra_tl }
+              { \tl_set:Ne \l__leanquote_detail_tl { EXTRA~AXIOMS~(\l__leanquote_extra_tl) } }
+          }
+          { \tl_set:Nn \l__leanquote_result_tl {axiom~checks~passed}
+            \tl_set:Nn \l__leanquote_detail_tl {axiom~check~passed} }
+        \tl_if_empty:NF \l__leanquote_allowed_tl
+          { \tl_put_right:Ne \l__leanquote_detail_tl { ,~allowed~\tl_trim_spaces:V \l__leanquote_allowed_tl } }
+        \__leanquote_report_row:nnn { \l__leanquote_result_tl } { \use:c {#1 named} } { \l__leanquote_detail_tl }
+      }
+  }
+\cs_new_protected:Npn \__leanquote_report_file:n #1
+  {
+    \iow_term:e { ~~\use:c {#1 title} }
+    \seq_clear:N \l_tmpa_seq
+    \clist_map_inline:Nn \c__leanquote_results_clist
+      {
+        \int_compare:nNnT { \use:c {#1 ##1} } > {0}
+          { \seq_put_right:Ne \l_tmpa_seq { ##1:~\use:c {#1 ##1} } }
+      }
+    \iow_term:e { ~~~~\seq_use:Nn \l_tmpa_seq {,~} }
+    \seq_map_inline:cn {#1 rows} { \iow_term:n { ~~~~##1 } }
+  }
+\AtEndDocument{
+  \seq_if_empty:NF \g__leanquote_files_seq
+    {
+      \iow_term:e { leanquote~summary:~quotes~\int_use:N \g__leanquote_quotes_int,~
+        declarations~\int_use:N \g__leanquote_declarations_int \c_space_tl
+        (\int_use:N \g__leanquote_unique_int \c_space_tl unique),~
+        files~\seq_count:N \g__leanquote_files_seq }
+      \seq_map_function:NN \g__leanquote_files_seq \__leanquote_report_file:n
+    }
+}
 % ---------------------------------------------------------------- main command
 \cs_new_protected:Npn \__leanquote_render_entry:
   {
     \__leanquote_bounds:
     \int_zero:N \l__leanquote_header_int
+    \tl_clear:N \l__leanquote_allowed_tl
     \bool_if:NT \l__leanquote_context_item_bool
       {
-        \cs_if_exist:cF { \l__leanquote_entry_tl context_only }
-          {
-            \bool_if:NTF \l__leanquote_locations_bool
-              { \__leanquote_verify_span: }
-              { \bool_set_true:N \l__leanquote_missing_axioms_bool }
-          }
+        \cs_if_exist:cTF { \l__leanquote_entry_tl context_only }
+          { \__leanquote_report_row:nnn {exempt}{\l__leanquote_name_str}{context} }
+          { \__leanquote_verify_span: }
       }
     \bool_if:nTF { \l__leanquote_useexport_bool && ! \l__leanquote_context_item_bool }
       { \__leanquote_from_export: }
@@ -2992,6 +3212,8 @@
             \int_add:Nn \l__leanquote_header_int { \use:c { \l__leanquote_entry_tl attrs } }
           }
       }
+    \bool_if:NF \l__leanquote_context_item_bool
+      { \__leanquote_report_decl:n { \l__leanquote_entry_tl } }
   }
 \cs_new_protected:Npn \__leanquote_prepare_selection:n #1
   {
@@ -3059,7 +3281,8 @@
           { \__leanquote_check:n {#1} }
           { \__leanquote_load_export:n {#1} }
       }
-    \str_if_eq:eeT { \str_range:Nnn \l__leanquote_file_str {-5} {-1} } { .lean }
+    \bool_if:nT { ! \str_if_eq_p:Vn \l_leanquote_export_tl {never} &&
+      \str_if_eq_p:ee { \str_range:Nnn \l__leanquote_file_str {-5} {-1} } { .lean } }
       {
         \str_set:Ne \l__leanquote_export_str
           { \l_leanquote_project_tl .lake/build/leanquote/ \str_range:nnn {#1} {1} {-6} .leanquote }
@@ -3073,6 +3296,21 @@
             \__leanquote_export_fresh:VV \l__leanquote_export_str \l__leanquote_file_str
             \bool_set_eq:NN \l__leanquote_useexport_bool \l__leanquote_fresh_bool
             \bool_if:NT \l__leanquote_export_source_bool { \__leanquote_export_olean: }
+          }
+      }
+    % Portable explicit exports need no local source. If present, check it
+    % independently of verify=, including for inline references.
+    \str_if_eq:VnT \l_leanquote_export_tl {required}
+      {
+        \bool_if:NF \l__leanquote_useexport_bool
+          { \msg_error:nnn {leanquote}{required}{#1} }
+        \str_if_eq:eeT { \str_range:Nnn \l__leanquote_file_str {-10} {-1} } { .leanquote }
+          {
+            \file_if_exist:VT \l__leanquote_srcpath_str
+              {
+                \__leanquote_compare_source:V \l__leanquote_srcpath_str
+                \bool_if:NF \l__leanquote_fresh_bool { \msg_error:nnn {leanquote}{required}{#1} }
+              }
           }
       }
     \bool_lazy_and:nnT
@@ -3104,10 +3342,12 @@
     \str_set:Ne \l__leanquote_out_str
       { \c_sys_jobname_str -leanquote- \int_use:N \g__leanquote_count_int .lean }
     \iow_open:Nn \g__leanquote_iow { \l__leanquote_out_str }
+    \__leanquote_report_begin:
     \bool_set_true:N \l__leanquote_first_bool
     \bool_if:NT \l_leanquote_imports_bool
       {
         \seq_clear:N \l__leanquote_buf_seq
+        \__leanquote_report_row:nnn {exempt}{imports}{context}
         \seq_set_eq:Nc \l__leanquote_buf_seq { \l__leanquote_index_str imports }
         \seq_if_empty:NT \l__leanquote_buf_seq
           { \msg_error:nnV { leanquote } { no-imports } \l__leanquote_file_str }
@@ -3171,6 +3411,8 @@
         \tl_set:Nn \l__leanquote_mark_tl { SOURCE~ONLY }
         \msg_warning:nn {leanquote}{source-only}
       }
+    \bool_if:nT { ! \l__leanquote_report_warning_bool && ! \tl_if_empty_p:N \l__leanquote_mark_tl }
+      { \__leanquote_report_row:nnn {warnings}{file}{\l__leanquote_mark_tl} }
     \bool_if:nT { \l__leanquote_strict_bool && ! \tl_if_empty_p:N \l__leanquote_mark_tl }
       { \msg_error:nnV {leanquote}{strict} \l__leanquote_mark_tl }
     \__leanquote_prepare_links:

@@ -533,6 +533,8 @@ BODY
                                  self.entries["Example." + name]["code"])
 
     def test_same_line_and_unicode_positions(self):
+        line = SOURCE.splitlines().index("def sameA : Nat := 3 def sameB : Nat := 4") + 1
+        self.assertIn(str(line), self.headers["@@mixed"].split(","))
         self.assertEqual(self.code("sameA"), "def sameA : Nat := 3")
         self.assertEqual(self.code("sameB"), "def sameB : Nat := 4")
         self.assertEqual(self.code("café"), "def café : Nat := 5")

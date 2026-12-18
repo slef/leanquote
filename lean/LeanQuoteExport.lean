@@ -148,6 +148,7 @@ structure StatementBoundary where
 structure SourceSyntax where
   fields : Array DeclarationRange := #[]
   statements : Array StatementBoundary := #[]
+  mixed : Array Nat := #[]
 
 /-- Inspect parsed declaration children, never search a term for textual `:=`.
 The declaration name and body positions are checked against compiled ranges later.
@@ -196,7 +197,19 @@ unsafe def collectSourceSyntax (mod path snapshot output : String) : IO Unit := 
     fail "source syntax replay failed"
   let fields := state.commands.flatMap (collectFields input.fileMap)
   let statements := state.commands.flatMap (collectStatements input.fileMap)
+  -- Anonymous commands can share a physical line with an exempt command
+  -- without producing a named declaration or any declaration range.
+  let mut mixed : Array Nat := #[]
+  let mut lastLine := 0
+  for cmd in state.commands do
+    if Parser.isTerminalCommand cmd then continue
+    let some start := cmd.getPos? | continue
+    let some stop := cmd.getTailPos? | continue
+    let line := (input.fileMap.toPosition start).line
+    if line == lastLine && mixed.back? != some line then mixed := mixed.push line
+    lastLine := (input.fileMap.toPosition stop).line
   let json := Json.mkObj [
+    ("mixed", toJson mixed),
     ("fields", toJson (fields.map fun r =>
       Json.arr (positionJson r.pos ++ positionJson r.endPos))),
     ("statements", toJson (statements.map fun r =>
@@ -219,7 +232,8 @@ def readSourceSyntax (json : Json) : Except String SourceSyntax := do
     return {selection := {pos := ← readPosition a 0, endPos := ← readPosition a 2,
                           charUtf16 := 0, endCharUtf16 := 0},
             proof := ← readPosition a 4, endPos := ← readPosition a 6 : StatementBoundary}
-  return {fields, statements}
+  let mixed ← (← (← json.getObjVal? "mixed").getArr?).mapM Json.getNat?
+  return {fields, statements, mixed}
 
 def sourceSyntax (target : Lake.Module) (source path : String) : IO (Option SourceSyntax) := do
   try
@@ -402,6 +416,8 @@ def exportModule (args : List String) : IO Unit := do
   let mut out := s!"@@leanquote-export 4\n@@module {mod}\n@@source {srcPath}\n@@olean {oleanPath}\n@@trace {depHash}\n"
   checkMetadata "Lean version" Lean.versionString
   out := out ++ s!"@@lean {Lean.versionString}\n" ++ (← gitMetadata srcPath text)
+  unless parsed.mixed.isEmpty do
+    out := out ++ "@@mixed " ++ String.intercalate "," (parsed.mixed.toList.map toString) ++ "\n"
   let mut seen : Std.HashSet Name := {}
   for entry in entries.qsort before do
     checkMetadata "declaration name" entry.name.toString
