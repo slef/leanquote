@@ -2,10 +2,17 @@
 \usepackage[T1]{fontenc}
 \usepackage{amssymb}
 \usepackage[margin=1in]{geometry}
+\usepackage[hidelinks]{hyperref}
 \usepackage{leanquote}
 \leanquotesetup{project=./,file=TranslationTiling/Abstract.lean,logo=lean}
 \begin{document}
 \section*{leanquote example: 3D translational tiling}
+
+These excerpts come from the
+\href{https://github.com/edemaine/translation-tiling-paper/blob/7d45c7871eef046948d9b8d20671ad0b7de55878/lean/TranslationTiling/Abstract.lean}{Lean formalization}
+of Erik D. Demaine and Stefan Langerman's
+\href{https://arxiv.org/abs/2610.12392}{\emph{Tiling 3D Space by (Translates of) a Single Polycube is Undecidable}}.
+Jump to the \hyperlink{tiling-theorem}{theorem statements}.
 
 The abstract imports only Mathlib, the co-RE definitions of lean-wang, and its bridge:
 \leanquote[imports]{}
@@ -23,7 +30,8 @@ one translate $t + P$. Here with its doc comment:
 
 \textbf{Theorem.} Tiling $\mathbb{Z}^3$ with a connected prototile is co-RE-complete,
 and hence undecidable (Lean-derived statements from the packaged export):
-\leanquote[file=Abstract.leanquote,proof=false]{tiling_coRE_complete, TranslationTiling.Abstract.tiling_undecidable}
+\leanquote[file=Abstract.leanquote,proof=false,hypertarget=tiling-theorem,
+  repository=https://github.com/edemaine/translation-tiling-paper]{tiling_coRE_complete, TranslationTiling.Abstract.tiling_undecidable}
 
 From the same export, without a box:
 \leanquote[box=false,file=Abstract.leanquote]{Solid}

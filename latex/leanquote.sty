@@ -109,6 +109,7 @@
     proof .initial:n  = true ,
     style .tl_set:N   = \l_leanquote_style_tl ,
     style .initial:n  = leanquote ,
+    hypertarget .tl_set:N = \l_leanquote_hypertarget_tl ,
     box   .bool_set:N = \l_leanquote_box_bool ,
     box   .default:n  = true ,
     box   .initial:n  = true ,
@@ -1109,6 +1110,7 @@
           }
       }
   }
+\msg_new:nnn {leanquote}{hypertarget} { hypertarget~requires~hyperref~and~box=true. }
 \cs_new_protected:Npn \__leanquote_prepare_links:
   {
     \bool_if:NT \l__leanquote_link_box_bool
@@ -1116,6 +1118,12 @@
         \tcbset{leanquote~link/.style={hyperurl={\l__leanquote_url_tl
           \__leanquote_fragment:nn { \int_use:N \l__leanquote_min_line_int }
             { \int_use:N \l__leanquote_max_line_int }}}}
+      }
+    \tl_if_blank:VF \l_leanquote_hypertarget_tl
+      {
+        \bool_if:nTF { \l_leanquote_box_bool && \cs_if_exist_p:N \hypertarget }
+          { \tcbset{leanquote~link/.append~style={hypertarget={\l_leanquote_hypertarget_tl}}} }
+          { \msg_error:nn {leanquote}{hypertarget} }
       }
   }
 \int_new:N \l__leanquote_header_int

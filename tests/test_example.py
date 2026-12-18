@@ -14,7 +14,11 @@ class ExampleTests(unittest.TestCase):
         headers, entries, snapshot = parse_export(
             (ROOT / "example/Abstract.leanquote").read_text(encoding="utf-8")
         )
-        self.assertEqual(headers["@@leanquote-export"], "3")
+        self.assertEqual(headers["@@leanquote-export"], "4")
+        self.assertEqual(headers["@@commit"], "7d45c7871eef046948d9b8d20671ad0b7de55878")
+        self.assertEqual(headers["@@gitpath"], "lean/TranslationTiling/Abstract.lean")
+        self.assertEqual(headers["@@gitstate"], "clean")
+        self.assertTrue(headers["@@lean"].startswith("4.35.0"))
         self.assertEqual(headers["@@module"], "TranslationTiling.Abstract")
         self.assertEqual(headers["@@source"], "TranslationTiling/Abstract.lean")
         self.assertEqual(headers["@@olean"],
@@ -23,7 +27,7 @@ class ExampleTests(unittest.TestCase):
         source = (ROOT / "example/TranslationTiling/Abstract.lean").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(snapshot, [line.rstrip() for line in source.splitlines()])
+        self.assertEqual(snapshot, source.splitlines())
         # Independently checked with #print axioms in the original Lean project.
         empty = {"Point", "Prototile", "Tiles"}
         standard = {
@@ -39,6 +43,9 @@ class ExampleTests(unittest.TestCase):
                             if name in standard else set())
                 self.assertEqual(set(entries[prefix + name]["axioms"]), expected)
                 self.assertTrue(entries[prefix + name]["code"])
+                start, col, end, end_col = entries[prefix + name]["selection"]
+                self.assertEqual(start, end)
+                self.assertEqual(snapshot[start-1][col:end_col], name)
                 if entries[prefix + name]["kind"] == "theorem":
                     code = "\n".join(entries[prefix + name]["code"])
                     self.assertEqual("\n".join(entries[prefix + name]["statement"]),

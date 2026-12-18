@@ -53,6 +53,11 @@ The package was written for papers that present a short, human-readable
 proved through a bridge to the full development. Other Lean~4 files can be quoted too;
 unusual layouts need the optional exporter (Section~\ref{sec:export}).
 
+The examples quote \href{https://github.com/edemaine/translation-tiling-paper/blob/7d45c7871eef046948d9b8d20671ad0b7de55878/lean/TranslationTiling/Abstract.lean}{\texttt{Abstract.lean} at revision \texttt{7d45c78}}
+from the \href{https://github.com/edemaine/translation-tiling-paper}{Lean formalization}
+of Erik D. Demaine and Stefan Langerman's
+\href{https://arxiv.org/abs/2610.12392}{\emph{Tiling 3D Space by (Translates of) a Single Polycube is Undecidable}}.
+
 \section{Usage}
 
 Put \texttt{latex/leanquote.sty} where \LaTeX{} can find it, for example beside your
@@ -170,6 +175,15 @@ links. None of these options adds numbers or a logo.
 With \opt{link=box}, each page of the box links to the span from the earliest
 to the latest selected line, including gaps. This requires \opt{box=true}
 and excludes separate logo and number links.
+
+\paragraph{Links within the PDF.}
+Load \textsf{hyperref} and give each destination a unique name. The link
+jumps to the start of the box, even when the quote spans pages.
+\begin{latexsrc}
+See \hyperlink{facet-def}{the definition below}.
+\leanquote[hypertarget=facet-def]{Facet}
+\end{latexsrc}
+This requires \opt{box=true} and works even with \opt{link=false}.
 
 \paragraph{Complete example.}
 Compile in the bundled \texttt{example} directory with \texttt{leanquote.sty}
@@ -300,6 +314,7 @@ Option & Default & Meaning \\
 \opt{root=}\meta{dir}\texttt{/} & empty & prefix for an explicit export's recorded source path \\
 \opt{source=}\meta{path} & from export & complete source path overriding an explicit export's recorded path \\
 \opt{numbers} & none & show original line numbers on the left or right \\
+\opt{hypertarget} & empty & destination for \cs{hyperlink} within the PDF \\
 \opt{highlight} & empty & shade selected source lines \\
 \opt{highlightcolor} & \opt{yellow!25} & background color for selected lines \\
 \opt{line}, \opt{lines} & empty & select a declaration or an inclusive range of lines \\
@@ -698,7 +713,7 @@ authors on presenting the formal statements of machine-checked results to human 
   locations in ambiguity warnings. Support disjoint passages, whole-box
   links, Git revision links, \cs{leanquoteref}, \cs{leanquotelineref} and
   \cs{leanquoteversion}. Add \cs{leanquotecommit}, per-reference file
-  selection, line highlighting and \opt{verify=strict}. Check export
+  selection, \opt{hypertarget}, line highlighting and \opt{verify=strict}. Check export
   ranges against the snapshot and preserve line positions across comments.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and

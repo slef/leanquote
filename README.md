@@ -91,6 +91,14 @@ independently, for one quote or with `\leanquotesetup`.
   requires `box=true` and excludes separate logo and number links.
   Use `link=false` to disable links and `link=true` to restore automatic links.
 
+To link **within the PDF**, load `hyperref` and give the box a unique
+destination. This works independently of source links, even with `link=false`.
+
+```latex
+See hyperlink{facet-def}{the definition below}.
+leanquote[hypertarget=facet-def]{Facet}
+```
+
 Compile this example from the bundled `example/` directory with
 `leanquote.sty` and `leanquote-logo.pdf` on the TeX search path.
 
@@ -355,6 +363,7 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 |---|---|---|
 | `file=<path>` | current file | select the file to quote; per-call overrides leave the default unchanged |
 | `doc` | false | also show each declaration's doc comment |
+| `hypertarget` | empty | destination for `\hyperlink` (requires `hyperref` and `box=true`) |
 | `numbers` | none | show source numbers on the left or right |
 | `highlight` | empty | shade source lines, e.g. `{12,15-18}` |
 | `highlightcolor` | `yellow!25` | background color of highlighted lines |
@@ -469,9 +478,16 @@ Use `\leanquote[imports]{}` for imports only.
 
 ## Example
 
-`example/example.tex` typesets the abstract of
-[translation-tiling-paper](https://github.com/edemaine/translation-tiling-paper) from a copy of
-its `Abstract.lean` (and, once, from the optional export `example/Abstract.leanquote`):
+`example/example.tex` quotes the Lean formalization from Erik D. Demaine and
+Stefan Langerman, [*Tiling 3D Space by (Translates of) a Single Polycube is
+Undecidable*](https://arxiv.org/abs/2610.12392). The bundled source and export
+use [Abstract.lean at commit 7d45c78](https://github.com/edemaine/translation-tiling-paper/blob/7d45c7871eef046948d9b8d20671ad0b7de55878/lean/TranslationTiling/Abstract.lean)
+from the [paper repository](https://github.com/edemaine/translation-tiling-paper).
+To regenerate the export, run `leanquote-export TranslationTiling.Abstract`
+from that revision's `lean/` directory and copy the result from
+`.lake/build/leanquote/TranslationTiling/Abstract.leanquote` to `example/`.
+
+Compile the bundled example with
 
 ```sh
 cd example && TEXINPUTS=../latex: pdflatex example.tex

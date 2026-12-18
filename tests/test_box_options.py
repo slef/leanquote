@@ -19,6 +19,27 @@ BLUE = ((0.97, 0.97, 1.0), (0.5, 0.5, 1.0))
 
 
 class BoxOptionsTests(TexTestCase):
+    def test_hypertarget(self):
+        _, log = self.compile_tex(FILES, r"""
+\hyperlink{first}{First quote}\newpage
+\leanquote[hypertarget=first,link=false]{value}
+\leanquote[hypertarget=second,link=box,sourceurl=https://x/]{value}
+\leanquote{value}
+""", preamble=PREAMBLE + r"""
+\usepackage{hyperref}
+\let\originaltarget\hypertarget
+\renewcommand\hypertarget[2]{\typeout{DEST:#1}\originaltarget{#1}{#2}}
+""")
+        self.assertEqual(log.count("DEST:first"), 1)
+        self.assertEqual(log.count("DEST:second"), 1)
+
+    def test_hypertarget_requires_box_and_hyperref(self):
+        for box, package in [("true", ""), ("false", r"\usepackage{hyperref}")]:
+            _, log = self.compile_tex(FILES,
+                r"\leanquote[file=A.lean,hypertarget=here,box=" + box + "]{value}",
+                preamble=package, success=False)
+            self.assertIn("hypertarget requires", log)
+
     def assert_colors(self, output, expected):
         actual = [
             tuple(tuple(float(component) for component in color.split(","))

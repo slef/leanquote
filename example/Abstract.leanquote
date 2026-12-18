@@ -1,21 +1,34 @@
-@@leanquote-export 3
+@@leanquote-export 4
 @@module TranslationTiling.Abstract
 @@source TranslationTiling/Abstract.lean
 @@olean .lake/build/lib/lean/TranslationTiling/Abstract.olean
-@@trace f5ea17cde6ff0886
+@@trace db739dd51a978933
+@@lean 4.35.0
+@@commit 7d45c7871eef046948d9b8d20671ad0b7de55878
+@@gitpath lean/TranslationTiling/Abstract.lean
+@@gitstate clean
 @@begin TranslationTiling.Abstract.Point
+@@range 21 0 22 25
+@@selection 22 7 22 12
+@@whole
 @@axioms
 @@kind declaration
 @@doc /-- A point of `ℤ³`. -/
 @@code abbrev Point := Fin 3 → ℤ
 @@end
 @@begin TranslationTiling.Abstract.Prototile
+@@range 24 0 25 30
+@@selection 25 7 25 16
+@@whole
 @@axioms
 @@kind declaration
 @@doc /-- A prototile: a finite set of points of `ℤ³`, given as a list. -/
 @@code abbrev Prototile := List Point
 @@end
 @@begin TranslationTiling.Abstract.Adjacent
+@@range 27 0 29 22
+@@selection 28 4 28 12
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind declaration
 @@doc /-- Two points are adjacent when their `ℓ¹` distance is one. -/
@@ -23,6 +36,9 @@
 @@code   ∑ i, |a i - b i| = 1
 @@end
 @@begin TranslationTiling.Abstract.Connected
+@@range 31 0 34 87
+@@selection 33 4 33 13
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind declaration
 @@doc /-- `P` is (face-)connected: any two of its points are joined by a path of
@@ -31,6 +47,9 @@
 @@code   ∀ p ∈ P, ∀ q ∈ P, Relation.ReflTransGen (fun a b => a ∈ P ∧ b ∈ P ∧ Adjacent a b) p q
 @@end
 @@begin TranslationTiling.Abstract.Tiles
+@@range 38 0 41 63
+@@selection 40 4 40 9
+@@whole
 @@axioms
 @@kind declaration
 @@doc /-- `P` tiles `ℤ³`: for some set `T` of translations, every point `x` lies in exactly
@@ -39,6 +58,9 @@
 @@code   ∃ T : Set Point, ∀ x : Point, ∃! t : Point, t ∈ T ∧ x - t ∈ P
 @@end
 @@begin TranslationTiling.Abstract.tiling_coRE_complete
+@@range 43 0 47 40
+@@selection 46 8 46 28
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind theorem
 @@doc /-- **Main theorem.** Deciding whether a connected prototile in `ℤ³` tiles space is
@@ -49,6 +71,9 @@
 @@statement theorem tiling_coRE_complete : LeanWang.CoREComplete fun P => Connected P ∧ Tiles P := ...
 @@end
 @@begin TranslationTiling.Abstract.tiling_undecidable
+@@range 49 0 52 38
+@@selection 51 8 51 26
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind theorem
 @@doc /-- **Corollary.** No algorithm decides whether a connected prototile in `ℤ³`
@@ -58,12 +83,18 @@
 @@statement theorem tiling_undecidable : ¬ ComputablePred fun P => Connected P ∧ Tiles P := ...
 @@end
 @@begin TranslationTiling.Abstract.RealPoint
+@@range 56 0 57 29
+@@selection 57 7 57 16
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind declaration
 @@doc /-- A point of `ℝ³`. -/
 @@code abbrev RealPoint := Fin 3 → ℝ
 @@end
 @@begin TranslationTiling.Abstract.Solid
+@@range 59 0 61 47
+@@selection 60 4 60 9
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind declaration
 @@doc /-- The solid body of a prototile: the union of the unit cubes `p + [0, 1]³`, `p ∈ P`. -/
@@ -71,6 +102,9 @@
 @@code   {x | ∃ p ∈ P, ∀ i, p i ≤ x i ∧ x i ≤ p i + 1}
 @@end
 @@begin TranslationTiling.Abstract.RealTiles
+@@range 63 0 67 92
+@@selection 66 4 66 13
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind declaration
 @@doc /-- The solid body of `P` tiles `ℝ³` by translations: for some set `T ⊆ ℝ³` of
@@ -80,6 +114,9 @@
 @@code   ∃ T : Set RealPoint, ∀ᵐ x ∂MeasureTheory.volume, ∃! t : RealPoint, t ∈ T ∧ x - t ∈ Solid P
 @@end
 @@begin TranslationTiling.Abstract.real_tiling_coRE_complete
+@@range 69 0 72 45
+@@selection 71 8 71 33
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind theorem
 @@doc /-- Deciding whether the solid body of a connected prototile tiles `ℝ³` by arbitrary
@@ -89,6 +126,9 @@
 @@statement theorem real_tiling_coRE_complete : LeanWang.CoREComplete fun P => Connected P ∧ RealTiles P := ...
 @@end
 @@begin TranslationTiling.Abstract.real_tiling_undecidable
+@@range 74 0 77 43
+@@selection 76 8 76 31
+@@whole
 @@axioms propext Classical.choice Quot.sound
 @@kind theorem
 @@doc /-- No algorithm decides whether a connected prototile tiles `ℝ³` by arbitrary
