@@ -74,9 +74,23 @@ class LocationTests(TexTestCase):
 \newcommand\showline[1]{\typeout{ORIGINAL:#1}#1}
 \newcommand\href[2]{\typeout{URL:#1}#2}
 """)
-        self.assertIn("URL:https://example.org/blob/main/src/A.lean#L5-L6", log)
+        self.assertEqual(log.count("URL:https://"), 3)
         for number in [9, 5, 6]:
+            self.assertIn(f"URL:https://example.org/blob/main/src/A.lean#L{number}\n", log)
             self.assertIn("ORIGINAL:" + str(number), log)
+
+    def test_links_require_visible_targets(self):
+        _, log = self.compile_tex({"A.lean": SOURCE}, r"""
+\leanquote{good}
+\leanquote[link=false,numbers=right]{good}
+\leanquote[numbers=right]{good}
+""", preamble=r"""
+\leanquotesetup{file=A.lean,sourceurl=https://example.org/}
+\newcommand\href[2]{\typeout{URL:#1}#2}
+""")
+        self.assertEqual(log.count("URL:https://"), 2)
+        self.assertIn("URL:https://example.org/A.lean#L5\n", log)
+        self.assertIn("URL:https://example.org/A.lean#L6\n", log)
 
     def test_ambiguous_locations(self):
         source = "namespace A\ndef x := 1\nend A\nnamespace B\ndef x := 2\nend B\n"

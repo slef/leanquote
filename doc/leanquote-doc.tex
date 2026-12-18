@@ -179,15 +179,18 @@ and \texttt{leanquote-logo.pdf} on the \TeX{} search path.
 \end{document}
 \end{latexsrc}
 
-\noindent The first quote jumps from line 22 to line 28. Each declaration
-has its own link, and the logo links to \texttt{Point}.
+\noindent The first quote jumps from line 22 to line 28. Click any line
+number to open that exact line. The logo links to \texttt{Point}.
 \leanquote[numbers=left,logo=lean,
   sourceurl=https://github.com/slef/leanquote/blob/e822177adc5e55ea1b0c17d81f69f61f628f615f/example/]{Point, Adjacent}
 
 \noindent The second quote hides both numbers and links. Later quotes use
-the setup again. For your paper, set \opt{sourceurl} to the GitHub URL of
+the setup again. Setting \opt{sourceurl} alone adds nothing to the page.
+Show line numbers, a logo, or both to give readers a link.
+
+For your paper, set \opt{sourceurl} to the GitHub URL of
 your source root, including a trailing slash. Pin the revision for publication.
-The package appends the file path and a fragment such as \verb|#L28-L29|.
+The package appends the file path and a fragment such as \verb|#L28|.
 Use repository-relative paths and \opt{project} for the local root. An export
 supplies its recorded source path. The package does not check Git.
 

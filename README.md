@@ -104,13 +104,15 @@ Compile this example from the bundled `example/` directory with
 \end{document}
 ```
 
-The first box shows lines **22, 28 and 29**. It links to `L22` and `L28–L29`
-separately, and the logo links to `Point`. The second box omits both numbers
-and links. The next quote inherits the setup again.
+In the first box, click **22, 28 or 29** to open that exact line. The logo
+links to the first declaration (`Point`). The second box omits both numbers
+and links. The next quote inherits the setup again. Setting `sourceurl`
+alone adds nothing to the page. Show line numbers, a logo, or both to give
+readers a link.
 
 For your paper, replace `sourceurl` with the GitHub URL of your source root,
 including the trailing slash. Pin the revision for publication. Leanquote
-appends the file path and a fragment such as `#L28-L29`. Use a repository-relative
+appends the file path and a fragment such as `#L28`. Use a repository-relative
 `file` and set `project` to the local root. With an export, the recorded source
 path is used. Leanquote does not check the revision against Git.
 

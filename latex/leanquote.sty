@@ -986,21 +986,25 @@
       }
     \seq_concat:NNN \l__leanquote_buf_seq \l_tmpb_seq \l__leanquote_pending_doc_seq
   }
-\seq_new:N \l__leanquote_links_seq
 \seq_new:N \l__leanquote_original_seq
 \tl_new:N \l__leanquote_url_tl
 \msg_new:nnn {leanquote}{link} { Source~links~require~sourceurl~and~hyperref. }
 \tl_new:N \l__leanquote_logo_url_tl
 \cs_new:Npn \__leanquote_fragment:nn #1#2
   { \c_hash_str L#1 \int_compare:nNnF {#1}={#2}{-L#2} }
-\cs_new_protected:Npn \__leanquote_source_link:nn #1#2
-  {
-    \href{\l__leanquote_url_tl \__leanquote_fragment:nn {#1}{#2}}
-      { \textsf{L#1 \int_compare:nNnF {#1}={#2}{--L#2}} }
-  }
+% Wrap only printed numbers, keeping \thelstnumber expandable for labels.
+% Separator rows have no source position and must not create empty links.
+\lst@Key{leanquotelinknumbers}\relax{
+  \cs_set_eq:NN \__leanquote_numberstyle: \lst@numberstyle
+  \cs_set_protected:Npn \lst@numberstyle ##1
+    {
+      \cs_if_exist:cT { l__leanquote_number_ \int_use:N \c@lstnumber }
+        { \href{\l__leanquote_url_tl \c_hash_str L##1}{\__leanquote_numberstyle:{##1}} }
+    }
+}
 \cs_new_protected:Npn \__leanquote_prepare_links:
   {
-    \seq_if_empty:NF \l__leanquote_links_seq
+    \tl_if_empty:NF \l__leanquote_logo_url_tl
       {
         \tl_set:Ne \l__leanquote_url_tl { \l_leanquote_sourceurl_tl }
         \bool_if:nF { \cs_if_exist_p:N \href && ! \tl_if_empty_p:N \l__leanquote_url_tl }
@@ -1008,13 +1012,6 @@
         \tl_put_right:Ne \l__leanquote_url_tl
           { \bool_if:NTF \l__leanquote_useexport_bool
               { \l__leanquote_recorded_source_str } { \tl_to_str:V \l_leanquote_file_tl } }
-      }
-  }
-\cs_new_protected:Npn \__leanquote_links:
-  {
-    \seq_if_empty:NF \l__leanquote_links_seq
-      {
-        \par\noindent { \scriptsize \textsf{Source}~ \seq_use:Nn \l__leanquote_links_seq { ,~ } }\par\nobreak
       }
   }
 \int_new:N \l__leanquote_header_int
@@ -1030,9 +1027,6 @@
                 \tl_set:Ne \l__leanquote_logo_url_tl
                   { \__leanquote_fragment:nn { \int_use:N \l__leanquote_start_int } { \int_use:N \l__leanquote_stop_int } }
               }
-            \seq_put_right:Ne \l__leanquote_links_seq
-              { \exp_not:N \__leanquote_source_link:nn
-                { \int_use:N \l__leanquote_start_int } { \int_use:N \l__leanquote_stop_int } }
           }
         \tl_if_empty:NF \l_leanquote_numbers_tl
           {
@@ -2706,9 +2700,11 @@
     \int_zero:N \l__leanquote_start_int
     \int_zero:N \l__leanquote_stop_int
     \int_zero:N \l__leanquote_header_int
-    \seq_clear:N \l__leanquote_links_seq
     \tl_clear:N \l__leanquote_logo_url_tl
     \str_if_eq:VnT \l_leanquote_numbers_tl {none} { \tl_clear:N \l_leanquote_numbers_tl }
+    \bool_if:nT { \tl_if_empty_p:N \l_leanquote_numbers_tl &&
+                   ( ! \l_leanquote_box_bool || \tl_if_blank_p:V \l_leanquote_logo_tl ) }
+      { \bool_set_false:N \l_leanquote_link_bool }
     \bool_if:nT { \l__leanquote_useexport_bool && ! \l__leanquote_locations_bool &&
       ( \l_leanquote_link_bool || ! \tl_if_empty_p:N \l_leanquote_from_tl || ! \tl_if_empty_p:N \l_leanquote_line_tl ) &&
       \tl_if_empty_p:N \l_leanquote_lines_tl }
@@ -2799,10 +2795,10 @@
         \int_set:Nn \l__leanquote_output_int { \seq_count:c { \l__leanquote_index_str imports } }
         \int_step_inline:nn { \l__leanquote_output_int }
           { \cs_set_eq:cc { l__leanquote_number_##1 } { \l__leanquote_index_str import/##1 } }
-        \bool_if:NT \l_leanquote_link_bool
+        \bool_if:nT { \l_leanquote_link_bool && \tl_if_blank_p:n {#2} }
           {
-            \seq_put_right:Ne \l__leanquote_links_seq
-              { \exp_not:N \__leanquote_source_link:nn { \use:c { l__leanquote_number_1 } }
+            \tl_set:Ne \l__leanquote_logo_url_tl
+              { \__leanquote_fragment:nn { \use:c { l__leanquote_number_1 } }
                 { \use:c { l__leanquote_number_ \int_use:N \l__leanquote_output_int } } }
           }
         \bool_set_false:N \l__leanquote_first_bool
@@ -2869,7 +2865,6 @@
         \tl_put_left:Nn \l__leanquote_lst_tl
           { ,numbersep=0.8em,numberstyle={\scriptsize\sffamily\color{black!55}} }
       }
-    \__leanquote_links:
     \bool_if:nT { ! \tl_if_empty_p:N \l_leanquote_numbers_tl &&
       ( ! \l__leanquote_useexport_bool || \l__leanquote_locations_bool || \l__leanquote_passage_bool ) }
       {
@@ -2877,6 +2872,8 @@
           {
             \cs_set:Npn \thelstnumber { \use:c { l__leanquote_number_ \int_use:N \c@lstnumber } }
             \tl_put_right:Nn \l__leanquote_lst_tl { , firstnumber=1 }
+            \bool_if:NT \l_leanquote_link_bool
+              { \tl_put_right:Nn \l__leanquote_lst_tl { , leanquotelinknumbers=true } }
           }
       }
     \use:e
