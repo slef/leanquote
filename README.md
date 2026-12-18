@@ -52,12 +52,12 @@ without a `project` prefix.
 Path options accept expandable macros, evaluated when each quote runs; for example,
 `\leanquotesetup{file=\LeanFile}` can refer to a macro defined or changed later.
 
-With `proof=false`, v3 exports supply Lean-derived theorem and lemma statements, preserving
+With `proof=false`, v3 and v4 exports supply Lean-derived theorem and lemma statements, preserving
 the author's notation and parameter defaults. Without an export, or with an older export,
 LaTeX hides assignment proofs conservatively after simple signatures, recognizing `by`
 proofs and single references. Unparenthesized term-control constructs, equation or
 `where` proofs, proofs containing further assignments or branches, and ambiguous term proofs
-stay complete, with a warning. A v3 theorem with no prepared statement also stays complete.
+stay complete, with a warning. A v3 or v4 theorem with no prepared statement also stays complete.
 This warning does not change verification marks; definitions always keep their bodies.
 
 The Boolean `imports` option prepends the import block once, before the named declarations,
@@ -70,6 +70,43 @@ remain ordinary declaration lookups.
 
 Each LaTeX run indexes each file once. If you regenerate Lean sources, exports,
 or build artifacts during a run, rerun LaTeX to pick up the changes.
+
+### Source locations
+
+```latex
+\leanquote[numbers=left]{Point, Prototile}
+\leanquote[from=Point,to=Prototile]{}  % continuous passage, including comments
+\leanquote[lines=42-57]{}              % inclusive physical source lines
+\leanquote[line=42]{}                  % declaration containing line 42
+```
+
+Use one selector with an empty name list and `imports=false`. Both endpoints
+must be unambiguous and in source order. `line` takes the first enclosing
+named declaration in source order. `lines` and `from`/`to` keep the entire
+passage, including blank lines, comments, marker lines and proofs. They do
+not apply `proof=false`, `doc` or `fielddoc`. Ordinary named quotes still do.
+
+`numbers=left` and `numbers=right` show original line numbers, including jumps
+between separately quoted declarations. Customize `numberstyle` and `numbersep`
+as usual. Ambiguous names now report candidate names and locations.
+
+To link to GitHub, load `hyperref` and set the URL of the source root,
+including its trailing slash. Pin the revision for publication.
+
+```latex
+\leanquotesetup{sourceurl=https://github.com/OWNER/REPO/blob/COMMIT/}
+\leanquote[numbers=left,logo=lean]{Point, Prototile}
+\leanquote[link=false]{Tiles}
+```
+
+Each link appends the Lean file path and a line fragment such as `#L42-L57`.
+The logo links to the first selected declaration. Use repository-relative
+file paths, with `project` for the local root. For exports the recorded source
+path is used. The URL is supplied by the author and is not checked against Git.
+
+Source-only locations follow leanquote's layout rules. Regenerate older
+exports for precise named locations. With v1–v3, ordinary named quotes retain
+listing-relative numbering and `lines` still selects from the snapshot.
 
 ### Quoting context and custom snippets
 
@@ -111,9 +148,7 @@ example (n : Nat) : n + 0 = n := by
 ```
 
 Use `\leanquote{setup}` or `\leanquote{motivatingExample}`. With an export,
-these selections and context names use the embedded source snapshot. Use the
-ordinary declaration name for exported axiom information and prepared theorem
-statements.
+these selections and context names use the embedded source snapshot. Use the ordinary declaration name for a prepared theorem statement.
 
 ### Declaration lookup and verification
 
@@ -150,11 +185,12 @@ shell escape:
     Imports, variables, universes, `open`, `include`, `omit`, notation and the
     diagnostic commands `#check`, `#print`, `#reduce` and `#eval` are exempt,
     even when labeled. A region is exempt if it contains only these commands,
-    comments and blank lines. A declaration, example or unrecognized command
-    anywhere in the region keeps the mark, even if the declaration has its
-    own export entry.
+    comments and blank lines. With v4, labels, regions and passages also
+    use the axiom lists of fully contained declarations. An incomplete
+    declaration or unexplained code keeps the mark. Stronger warnings such
+    as **USES SORRY** take priority.
 
-  When a compiled file is available, its timestamp is compared with the source. A current v2/v3
+  When a compiled file is available, its timestamp is compared with the source. A current v2–v4
   export also checks axiom dependencies against its recorded Lake build fingerprint; rebuilding
   an imported proof invalidates that fingerprint even if the quoted source is unchanged.
   Automatic exports supply build paths only when their recorded source path identifies the
@@ -189,7 +225,7 @@ automatically and uses Lean's exact declaration ranges, and the axioms each decl
 on (for the USES SORRY and EXTRA AXIOMS marks); nothing else changes in the paper.
 The exporter asks Lake for the actual source and compiled-file paths, including custom source
 directories. It records the build fingerprint as well as the source text.
-The v2/v3 formats reject control characters in metadata (including names and paths),
+The v2–v4 formats reject control characters in metadata (including names and paths),
 whitespace inside axiom names, and bare carriage returns in source. LF and CRLF are supported.
 Source and export reads preserve trailing spaces, including inside multiline strings;
 space-only source changes invalidate snapshots. Regenerate older exports whose snapshots
@@ -199,15 +235,24 @@ directly, so quotes of a `.lean` file show its current code. An export placed ne
 `.lean` file (`Abstract.leanquote`) is also found. An export can be given explicitly as
 `\leanquote[file=Abstract.leanquote]{...}`. An explicit export deliberately shows its recorded
 snapshot. With verification enabled, changed source or a different local build produces
-an UNVERIFIED mark. With no local build, `verify=auto` can use a v2/v3 snapshot's recorded
+an UNVERIFIED mark. With no local build, `verify=auto` can use a v2–v4 snapshot's recorded
 axioms; `verify=true` marks it unverified.
+
+The exporter writes v4. Each declaration records its full `@@range` and
+name `@@selection` as start line, start column, end line and end column.
+Lines start at 1, columns count Unicode code points from 0 and the end is
+exclusive. `@@whole` records that the declaration occupies its boundary
+lines apart from whitespace or a trailing line comment. Only these entries
+can establish full line coverage. Earlier exports keep their previous
+verification behavior for labeled snippets and regions.
+
 Older v1 exports remain readable but are marked UNVERIFIED until regenerated.
 Older v2 exports keep their provenance checks and use conservative LaTeX proof hiding.
 Nothing is added to your Lean project.
 The exporter requires modules configured in a Lake `lean_lib`, with source and build
 paths inside the project. Its output directory mirrors each module's actual source path.
 
-Generating v3 statement views runs an additional, isolated Lean frontend pass. It respects
+Generating v3 and v4 statement views runs an additional, isolated Lean frontend pass. It respects
 local notation and command scopes, and can repeat `#eval` and other compile-time effects.
 Use `leanquote-export --no-statements MODULE [MODULE ...]` to skip this pass. The export
 still contains full source, exact ranges, and axiom data; `proof=false` retains full theorems
@@ -227,6 +272,11 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 |---|---|---|
 | `file=<path>` | current file | select the file to quote; per-call overrides leave the default unchanged |
 | `doc` | false | also show each declaration's doc comment |
+| `numbers` | none | show source numbers on the left or right |
+| `line` | empty | select a declaration by physical line |
+| `lines` | empty | select an inclusive range such as `42-57` |
+| `from`, `to` | empty | select a continuous passage by endpoint names |
+| `sourceurl`, `link` | empty, false | set the source URL prefix and enable links, or override with `link=false` |
 | `imports` | false | prepend the import block once; an empty name list quotes only imports |
 | `proof` | true | request statement-only theorem/lemma output with `proof=false`; keep complete text and warn when unsafe or unavailable; definitions keep their bodies |
 | `box` | true | put the listing in a light box (`leanquotebox`) |

@@ -20,7 +20,7 @@
 \title{The \textsf{leanquote} package\\[0.3em]
   \large Quote Lean declarations in \LaTeX{} by name}
 \author{Stefan Langerman \and Erik D. Demaine}
-\date{Version 0.21, 2026-12-17\\\url{https://github.com/slef/leanquote}}
+\date{Version 0.22, 2026-12-17\\\url{https://github.com/slef/leanquote}}
 
 \begin{document}
 \sloppy
@@ -120,7 +120,7 @@ corresponding \texttt{namespace}, by its full name or a dotted suffix. Namespace
 scope are tracked, including escaped components such as \texttt{«A B».foo}. An unknown name
 is an error; an ambiguous short name warns and uses the first match.
 
-With \opt{proof=false}, v3 exports supply Lean-derived theorem and lemma statements,
+With \opt{proof=false}, v3 and v4 exports supply Lean-derived theorem and lemma statements,
 preserving the author's notation and parameter defaults. For example, from the packaged export:
 
 \begin{latexsrc}
@@ -132,7 +132,7 @@ preserving the author's notation and parameter defaults. For example, from the p
 After simple signatures, \texttt{by} proofs and single references can be hidden.
 Unparenthesized term-control constructs, equation or \texttt{where} proofs, proofs with
 further assignments or branches, and ambiguous term proofs stay complete, with a warning.
-A v3 theorem without a prepared statement also stays complete. This warning does not change verification marks.
+A v3 or v4 theorem without a prepared statement also stays complete. This warning does not change verification marks.
 Definitions always keep their bodies. Set \opt{proof=false} in \cs{leanquotesetup} to request
 statement-only output throughout.
 
@@ -145,6 +145,47 @@ With the \opt{doc} option, the doc comment is included:
 
 Quotes work in figure bodies, ordinary macro arguments, and footnotes, with no guarantee
 for moving arguments such as caption or heading text.
+
+\section{Source locations}
+
+To show the original line numbers, use \opt{numbers=left} or
+\opt{numbers=right}. Numbers follow the source even when several declarations
+are quoted out of order. The following example uses the bundled v3 snapshot.
+Here \opt{sourceurl} points to the example directory on GitHub.
+\begin{latexsrc}
+\leanquote[lines=22-25,numbers=left,verify=false]{}
+\end{latexsrc}
+\leanquote[lines=22-25,numbers=left,verify=false,
+  sourceurl=https://github.com/slef/leanquote/blob/e822177adc5e55ea1b0c17d81f69f61f628f615f/example/]{}
+
+\noindent Use a single selector with an empty name list and \opt{imports=false}.
+\begin{latexsrc}
+\leanquote[line=29]{}
+\leanquote[from=Point,to=Adjacent]{}
+\end{latexsrc}
+The first command selects the first enclosing named declaration in source
+order. The second takes the continuous passage from the beginning of
+\texttt{Point} through the end of \texttt{Adjacent}. Each endpoint must be
+unambiguous. Both \opt{lines} and \opt{from}/\opt{to} retain the complete
+passage, including comments, marker lines and proofs, regardless of \opt{doc},
+\opt{fielddoc} and \opt{proof}. Line ranges are inclusive.
+
+For clickable line references, load \textsf{hyperref} and give the URL of the
+source root with a trailing slash. Pin the revision for publication.
+\begin{latexsrc}
+\leanquotesetup{sourceurl=https://github.com/OWNER/REPO/blob/COMMIT/}
+\leanquote[numbers=left,logo=lean]{Point, Prototile}
+\leanquote[link=false]{Tiles}
+\end{latexsrc}
+The URL is followed by the file path (the recorded source path for an export)
+and a fragment such as \verb|#L22-L25|. The logo links to the first selected
+declaration. Use repository-relative paths, with \opt{project} for the local
+root. The author supplies the revision. The package does not check Git.
+
+Source-only positions follow the layout rules below. Use a v4 export for
+Lean's exact positions. With older exports, ordinary named listings retain
+relative numbering and \opt{lines} works on the snapshot. Regenerate the
+export for named links, \opt{line}, and \opt{from}/\opt{to}.
 
 \section{Options}
 
@@ -171,7 +212,11 @@ Option & Default & Meaning \\
 \opt{verify=}\meta{mode} & \texttt{auto} & \texttt{auto}, \texttt{true} or \texttt{false}; see Section~\ref{sec:compiled} \\
 \opt{root=}\meta{dir}\texttt{/} & empty & prefix for an explicit export's recorded source path \\
 \opt{source=}\meta{path} & from export & complete source path overriding an explicit export's recorded path \\
-any other key & & passed to \textsf{listings} (e.g.\ \opt{numbers=left}) \\
+\opt{numbers} & none & show original line numbers on the left or right \\
+\opt{line}, \opt{lines} & empty & select a declaration or an inclusive range of lines \\
+\opt{from}, \opt{to} & empty & select a passage between named endpoints \\
+\opt{sourceurl}, \opt{link} & empty, false & source URL prefix and link switch \\
+any other key & & passed to \textsf{listings} (e.g.\ \opt{numbersep=1em}) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -304,7 +349,9 @@ around them and use \verb|\leanquote{setup}|. Start markers and commands in
 column one. Indent continuations. Marker lines are omitted and regions cannot
 nest. Namespace qualification works for these names too. Ordinary declarations
 take precedence. Context and labeled selections use the embedded source when
-reading an export and carry no declaration-level axiom data.
+reading an export. In v4, labels, regions and passages use the axioms of
+fully contained declarations. Partial declarations and uncovered code retain
+the \textsc{source only} mark unless a stronger warning applies.
 
 \paragraph{Command boundaries.}
 Nested comments and literals are skipped when recognizing declarations. Bracketed terms,
@@ -360,7 +407,7 @@ Mark & Meaning \\
 \end{center}
 
 \noindent The compiled files are looked for under \opt{project}
-(\texttt{.lake/build/lib/lean/\dots}), or at the actual artifact path recorded in a v2/v3 export.
+(\texttt{.lake/build/lib/lean/\dots}), or at the actual artifact path recorded in a v2--v4 export.
 When a compiled file is present, its timestamp is compared with the source. An export's
 axiom list is checked against the dependency fingerprint of its Lake build: if an imported
 proof changes and the module is rebuilt, re-export before relying on its axiom information.
@@ -444,7 +491,7 @@ explicitly with \verb|\leanquote[file=Abstract.leanquote]{...}|.
 An explicitly selected export deliberately shows its recorded snapshot. With verification
 enabled, changed source or a different local build produces a warning and an
 \textsc{unverified} mark. When no local build
-is available, \opt{verify=auto} uses a v2/v3 snapshot's recorded axioms; \opt{verify=true} marks
+is available, \opt{verify=auto} uses a v2--v4 snapshot's recorded axioms; \opt{verify=true} marks
 it unverified.
 
 For an explicit export, \opt{root=../lean/} prefixes the source path recorded in the
@@ -458,7 +505,7 @@ directories. Versions~2 and~3 record build fingerprints and frame every payload 
 literal format markers inside Lean strings cannot truncate a quote. Version~2 exports
 remain valid, using conservative \LaTeX{} proof hiding. Version~1 exports remain readable
 but are marked \textsc{unverified}; re-run the exporter to upgrade them.
-The v2/v3 formats reject control characters in metadata (including names and paths),
+The v2--v4 formats reject control characters in metadata (including names and paths),
 whitespace inside axiom names, and bare carriage returns in source. LF and CRLF are supported.
 
 \section{Publishing: arXiv, CI, Overleaf}\label{sec:publishing}
@@ -549,6 +596,10 @@ authors on presenting the formal statements of machine-checked results to human 
 \begin{description}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\item[0.22 (2026-12-17)] Record declaration and name ranges in v4 exports.
+  Verify labels, regions and passages by source location. Add original line
+  numbers, source links, location and endpoint selectors, and candidate
+  locations in ambiguity warnings.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous

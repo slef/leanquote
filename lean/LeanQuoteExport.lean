@@ -278,6 +278,15 @@ structure Entry where
   axioms : Array Name
   isTheorem : Bool
 
+def rangeText (r : DeclarationRange) : String :=
+  s!"{r.pos.line} {r.pos.column} {r.endPos.line} {r.endPos.column}"
+
+-- Line selections must not silently certify unrelated code on a boundary line.
+def occupiesLines (lines : Array String) (r : DeclarationRange) : Bool :=
+  let left := (lines[r.pos.line - 1]!.toList.take r.pos.column)
+  let right := (lines[r.endPos.line - 1]!.toList.drop r.endPos.column).dropWhile Char.isWhitespace
+  left.all Char.isWhitespace && (right.isEmpty || (String.ofList right).startsWith "--")
+
 def before (a b : Entry) : Bool :=
   a.range.pos.line < b.range.pos.line ||
   (a.range.pos.line == b.range.pos.line &&
@@ -371,7 +380,7 @@ def exportModule (args : List String) : IO Unit := do
   entries := entries.filter fun entry => !entries.any fun parent =>
     parent.name != entry.name && parent.name.isPrefixOf entry.name &&
       parent.selection == entry.selection
-  let mut out := s!"@@leanquote-export 3\n@@module {mod}\n@@source {srcPath}\n@@olean {oleanPath}\n@@trace {depHash}\n"
+  let mut out := s!"@@leanquote-export 4\n@@module {mod}\n@@source {srcPath}\n@@olean {oleanPath}\n@@trace {depHash}\n"
   let mut seen : Std.HashSet Name := {}
   for entry in entries.qsort before do
     checkMetadata "declaration name" entry.name.toString
@@ -380,7 +389,10 @@ def exportModule (args : List String) : IO Unit := do
     if seen.contains entry.name then fail s!"ambiguous source-facing name {entry.name}"
     seen := seen.insert entry.name
     let (doc, code) := splitDoc (slice lines entry.range)
-    out := out ++ s!"@@begin {entry.name}\n@@axioms"
+    out := out ++ s!"@@begin {entry.name}\n@@range {rangeText entry.range}\n" ++
+      s!"@@selection {rangeText entry.selection}\n"
+    if occupiesLines lines entry.range then out := out ++ "@@whole\n"
+    out := out ++ "@@axioms"
     if !entry.axioms.isEmpty then
       out := out ++ " " ++ " ".intercalate (entry.axioms.toList.map toString)
     out := out ++ s!"\n@@kind {if entry.isTheorem then "theorem" else "declaration"}\n" ++

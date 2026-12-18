@@ -199,6 +199,10 @@ def parse_export(text):
             if tag == "@@axioms":
                 assert "axioms" not in current
                 current["axioms"] = value.split()
+            elif tag in ("@@range", "@@selection"):
+                current[tag[2:]] = tuple(map(int, value.split()))
+            elif tag == "@@whole":
+                current["whole"] = True
             elif tag == "@@kind":
                 assert "kind" not in current
                 assert value in ("theorem", "declaration")
@@ -256,7 +260,11 @@ class ExporterTests(unittest.TestCase):
                    *flags, "Demo", source, output, success=success)
 
     def test_lake_source_and_artifact_provenance(self):
-        self.assertEqual(self.headers["@@leanquote-export"], "3")
+        self.assertEqual(self.headers["@@leanquote-export"], "4")
+        for entry in self.entries.values():
+            self.assertLessEqual(entry["range"][:2], entry["selection"][:2])
+            self.assertLessEqual(entry["selection"][2:], entry["range"][2:])
+        self.assertTrue(self.entries["Example.usesDependency"]["whole"])
         self.assertEqual(self.headers["@@module"], "Demo")
         self.assertEqual(self.headers["@@source"], "package-src/lib-src/Demo.lean")
         self.assertEqual(self.headers["@@olean"], "artifacts/objects/Demo.olean")
@@ -279,6 +287,26 @@ class ExporterTests(unittest.TestCase):
         self.assertEqual(self.code("Elim.elim"), "| elim")
         self.assertNotIn("Example.Elim.elim.elim", self.entries)
         self.assertNotIn("Example.Data.mk", self.entries)  # implicit, no source name
+
+    @unittest.skipUnless(shutil.which(os.environ.get("LEANQUOTE_TEX_ENGINE", "pdflatex")),
+                         "TeX is not installed")
+    def test_passage_verification(self):
+        from tex_support import TexTestCase
+
+        # Use a portable copy so the test exercises only the exported positions
+        # and axiom lists, independently of local build timestamps.
+        snippets, log = TexTestCase().compile_tex({"Demo.leanquote": self.text}, r"""
+\leanquote[from=usesDependency,to=unfinished]{}
+\leanquote[from=usesAssumed,to=usesDependency]{}
+\leanquote[from=Data,to=Data]{}
+\leanquote[from=sameA,to=sameB]{}
+""", preamble=r"\leanquotesetup{file=Demo.leanquote}")
+        self.assertEqual(snippets[0], self.code("usesDependency") + "\n" + self.code("unfinished"))
+        self.assertIn("structure Data where", snippets[2])
+        self.assertEqual(snippets[3], self.code("sameA") + " " + self.code("sameB"))
+        self.assertEqual([line for line in log.splitlines() if line.startswith("LEANQUOTE-BADGE:")],
+                         ["LEANQUOTE-BADGE:USES SORRY", "LEANQUOTE-BADGE:EXTRA AXIOMS",
+                          "LEANQUOTE-BADGE:SOURCE ONLY"])
 
     @unittest.skipUnless(shutil.which(os.environ.get("LEANQUOTE_TEX_ENGINE", "pdflatex")),
                          "TeX is not installed")
@@ -467,7 +495,7 @@ BODY
         self.direct("package-src/lib-src/Demo.lean", "without-statements.leanquote", statements=False)
         headers, entries, snapshot = parse_export(
             (self.work / "without-statements.leanquote").read_text(encoding="utf-8"))
-        self.assertEqual(headers["@@leanquote-export"], "3")
+        self.assertEqual(headers["@@leanquote-export"], "4")
         self.assertEqual(snapshot, self.snapshot)
         self.assertTrue(all(not entry["statement"] for entry in entries.values()))
         self.assertEqual(entries["Example.localAssignment"]["kind"], "theorem")
