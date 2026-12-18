@@ -1016,9 +1016,13 @@
 % Remove only complete, indented doc comment lines. If code shares the
 % closing line, keep the entire comment rather than cutting into the field.
 \seq_new:N \l__leanquote_pending_doc_seq
+\prop_new:N \l__leanquote_doc_skips_prop
+\int_new:N \l__leanquote_skipped_int
 \cs_new_protected:Npn \__leanquote_filter_docs:
   {
     \__leanquote_lex_reset:
+    \prop_clear:N \l__leanquote_doc_skips_prop
+    \int_zero:N \l__leanquote_skipped_int
     \seq_clear:N \l__leanquote_pending_doc_seq
     \seq_clear:N \l_tmpb_seq
     \seq_map_inline:Nn \l__leanquote_buf_seq
@@ -1031,21 +1035,33 @@
               { \seq_put_right:Nn \l__leanquote_pending_doc_seq {##1} }
           }
         \seq_if_empty:NTF \l__leanquote_pending_doc_seq
-          { \seq_put_right:Nn \l_tmpb_seq {##1} }
+          { \__leanquote_keep_line:n {##1} }
           {
             \bool_if:NT \l__leanquote_continuation_bool
               { \seq_put_right:Nn \l__leanquote_pending_doc_seq {##1} }
             \int_compare:nNnT { \l__leanquote_comment_int } = {0}
               {
-                \regex_match:nVF { \A \s* \Z } \l__leanquote_code_str
-                  { \seq_concat:NNN \l_tmpb_seq \l_tmpb_seq \l__leanquote_pending_doc_seq }
+                \regex_match:nVTF { \A \s* \Z } \l__leanquote_code_str
+                  { \int_add:Nn \l__leanquote_skipped_int { \seq_count:N \l__leanquote_pending_doc_seq } }
+                  { \seq_map_function:NN \l__leanquote_pending_doc_seq \__leanquote_keep_line:n }
                 \seq_clear:N \l__leanquote_pending_doc_seq
               }
           }
       }
-    \seq_concat:NNN \l__leanquote_buf_seq \l_tmpb_seq \l__leanquote_pending_doc_seq
+    \seq_map_function:NN \l__leanquote_pending_doc_seq \__leanquote_keep_line:n
+    \seq_set_eq:NN \l__leanquote_buf_seq \l_tmpb_seq
   }
-\seq_new:N \l__leanquote_original_seq
+% Record gaps by output position. A field can repeat text from its own doc.
+\cs_new_protected:Npn \__leanquote_keep_line:n #1
+  {
+    \seq_put_right:Nn \l_tmpb_seq {#1}
+    \int_compare:nNnT \l__leanquote_skipped_int > {0}
+      {
+        \prop_put:Nee \l__leanquote_doc_skips_prop
+          { \seq_count:N \l_tmpb_seq } { \int_use:N \l__leanquote_skipped_int }
+        \int_zero:N \l__leanquote_skipped_int
+      }
+  }
 \tl_new:N \l__leanquote_url_tl
 \msg_new:nnn {leanquote}{link} { Source~links~require~hyperref. }
 \tl_new:N \l__leanquote_logo_url_tl
@@ -1062,11 +1078,23 @@
       \ifx\__leanquote_default_lastline:\lst@lastline\else \msg_error:nnn {leanquote}{filter}{lastline} \fi
       % listings stores one more than the emptylines limit (default \maxdimen).
       \ifnum \maxdimen<\lst@maxempty\else \msg_error:nnn {leanquote}{filter}{emptylines} \fi
+      \ifnum 0>\lst@stepnumber \msg_error:nnn {leanquote}{filter}{negative~stepnumber} \fi
+      \ifx\lst@PlaceNumber\@empty\else
+        \bool_if:nT { \l__leanquote_useexport_bool && ! \l__leanquote_locations_bool &&
+          ! \l__leanquote_passage_bool }
+          { \msg_error:nnn {leanquote}{location}{regenerate~a~v4~export} }
+        % Only now do we know whether an inherited style prints numbers.
+        \bool_if:NT \l__leanquote_link_numbers_bool
+          {
+            \bool_if:NF \l_leanquote_link_bool { \__leanquote_resolve_url: }
+            \tl_if_empty:NF \l__leanquote_url_tl { \__leanquote_link_numbers: }
+          }
+      \fi
     }
 }
 % Wrap only printed numbers, keeping \thelstnumber expandable for labels.
 % Separator rows have no source position and must not create empty links.
-\lst@Key{leanquotelinknumbers}\relax{
+\cs_new_protected:Npn \__leanquote_link_numbers: {
   \cs_set_eq:NN \__leanquote_numberstyle: \lst@numberstyle
   \cs_set_protected:Npn \lst@numberstyle ##1
     {
@@ -1133,9 +1161,9 @@
       }
     \bool_if:nT { ! \l_leanquote_box_bool || \tl_if_empty_p:N \l_leanquote_logo_tl }
       { \bool_set_false:N \l__leanquote_link_logo_bool }
-    \tl_if_empty:NT \l_leanquote_numbers_tl { \bool_set_false:N \l__leanquote_link_numbers_bool }
     \bool_set:Nn \l_leanquote_link_bool
-      { \l__leanquote_link_box_bool || \l__leanquote_link_logo_bool || \l__leanquote_link_numbers_bool }
+      { \l__leanquote_link_box_bool || \l__leanquote_link_logo_bool ||
+        ( \l__leanquote_link_numbers_bool && ! \tl_if_empty_p:N \l_leanquote_numbers_tl ) }
     \bool_if:NT \l_leanquote_link_bool
       {
         \__leanquote_resolve_url:
@@ -1238,18 +1266,13 @@
         \bool_if:NT \l__leanquote_map_bool
           {
             \int_set_eq:NN \l_tmpa_int \l__leanquote_start_int
-            \seq_map_inline:Nn \l__leanquote_buf_seq
+            \seq_map_indexed_inline:Nn \l__leanquote_buf_seq
               {
                 \int_incr:N \l__leanquote_output_int
                 \bool_if:nF { \l_leanquote_fielddoc_bool || \l__leanquote_passage_bool }
                   {
-                    \seq_pop_left:NN \l__leanquote_original_seq \l_tmpa_tl
-                    \bool_while_do:nn { ! \str_if_eq_p:Vn \l_tmpa_tl {##1} &&
-                                          ! \seq_if_empty_p:N \l__leanquote_original_seq }
-                      {
-                        \int_incr:N \l_tmpa_int
-                        \seq_pop_left:NN \l__leanquote_original_seq \l_tmpa_tl
-                      }
+                    \prop_get:NnNT \l__leanquote_doc_skips_prop {##1} \l_tmpa_tl
+                      { \int_add:Nn \l_tmpa_int { \l_tmpa_tl } }
                   }
                 \bool_if:NF \l__leanquote_passage_bool
                   {
@@ -1263,7 +1286,7 @@
                       \int_compare_p:nNn \l_tmpa_int < \l__leanquote_body_line_int &&
                       \cs_if_exist_p:c { \l__leanquote_raw_str raw/ \int_use:N \l_tmpa_int } &&
                       ! \str_if_eq_p:ee { \use:c { \l__leanquote_raw_str raw/ \int_use:N \l_tmpa_int } }
-                        { \tl_to_str:n {##1} } }
+                        { \tl_to_str:n {##2} } }
                       { \int_incr:N \l_tmpa_int }
                   }
                 \cs_set:cpe { l__leanquote_number_ \int_use:N \l__leanquote_output_int }
@@ -1288,10 +1311,7 @@
             ( ! \l__leanquote_useexport_bool || ! \l__leanquote_views_bool ) ) ) }
       { \__leanquote_prepare_statement: }
     \bool_if:nF { \l_leanquote_fielddoc_bool || \l__leanquote_passage_bool }
-      {
-        \seq_set_eq:NN \l__leanquote_original_seq \l__leanquote_buf_seq
-        \__leanquote_filter_docs:
-      }
+      { \__leanquote_filter_docs: }
     \__leanquote_map_numbers:
     \seq_map_inline:Nn \l__leanquote_buf_seq { \iow_now:Nn \g__leanquote_iow {##1} }
     \seq_clear:N \l__leanquote_buf_seq
@@ -2751,7 +2771,21 @@
 \cs_new_protected:Npn \__leanquote_validate_range:n #1
   {
     \__leanquote_offset:nn {name_line}{selection/left}
+    \int_set_eq:NN \l_tmpb_int \l__leanquote_offset_int
     \__leanquote_offset:nn {name_end}{selection/right}
+    % Ordinary source names must be a dotted suffix of the exported name.
+    % Leave escaping and nonstandard identifier syntax to Lean.
+    \int_compare:nNnT { \use:c {#1 name_line} } = { \use:c {#1 name_end} }
+      {
+        \str_set:Ne \l_tmpa_str { \str_range:Nnn \l__leanquote_boundary_str
+          { \l_tmpb_int + 1 } { \l__leanquote_offset_int } }
+        \regex_match:nVT { \A [a-zA-Z] [a-zA-Z0-9_'.]* \Z } \l_tmpa_str
+          {
+            \str_if_eq:eeF { .\l_tmpa_str }
+              { \str_range:enn { .\use:c {#1 named} } { -1-\str_count:N \l_tmpa_str } {-1} }
+              { \__leanquote_bad_range: }
+          }
+      }
     \__leanquote_offset:nn {start}{range/left}
     \str_set:Ne \l__leanquote_left_str
       { \str_range:Nnn \l__leanquote_boundary_str {1}{\l__leanquote_offset_int} }
@@ -3294,7 +3328,8 @@
     \str_if_eq:VnT \l_leanquote_numbers_tl {none} { \tl_clear:N \l_leanquote_numbers_tl }
     \bool_set:Nn \l__leanquote_highlight_bool { ! \clist_if_empty_p:N \l_leanquote_highlight_clist }
     \bool_set:Nn \l__leanquote_map_bool
-      { \l__leanquote_highlight_bool || ! \tl_if_empty_p:N \l_leanquote_numbers_tl }
+      { \l__leanquote_highlight_bool || ! \tl_if_empty_p:N \l_leanquote_numbers_tl ||
+        ! \str_if_eq_p:Vn \l_leanquote_style_tl {leanquote} || ! \cs_if_eq_p:NN \lst@PlaceNumber \@empty }
     \__leanquote_select_links:
     \bool_if:nT { \l__leanquote_useexport_bool && ! \l__leanquote_locations_bool &&
       ( \l_leanquote_link_bool || ! \tl_if_empty_p:N \l_leanquote_numbers_tl ||
@@ -3501,8 +3536,6 @@
           {
             \cs_set:Npn \thelstnumber { \use:c { l__leanquote_number_ \int_use:N \c@lstnumber } }
             \tl_put_right:Nn \l__leanquote_lst_tl { , firstnumber=1 }
-            \bool_if:NT \l__leanquote_link_numbers_bool
-              { \tl_put_right:Nn \l__leanquote_lst_tl { , leanquotelinknumbers=true } }
           }
       }
     \use:e

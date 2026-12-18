@@ -78,7 +78,9 @@ independently, for one quote or with `\leanquotesetup`.
 
 - `numbers=left` or `numbers=right` shows original source lines. Use
   `numbers=none` to hide them. Customize the appearance with listings options
-  such as `numberstyle=\scriptsize` and `numbersep=1em`.
+  such as `numberstyle=\scriptsize` and `numbersep=1em`. Numbers enabled
+  by a custom listings style or `\lstset` also use source positions.
+  Negative `stepnumber` values are unsupported in quotes.
 - Use `\leanquote[highlight={145-148,153}]{Facet}` to shade selected
   source lines, even with numbers hidden. Set `highlightcolor=blue!10`
   to change the default pale yellow. Hidden lines stay hidden.

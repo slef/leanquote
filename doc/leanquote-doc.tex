@@ -159,6 +159,8 @@ Enable either independently for a single quote or with \cs{leanquotesetup}.
 Use \opt{numbers=left} or \opt{numbers=right} for original line numbers
 and \opt{numbers=none} to hide them. Adjust their appearance with
 \verb|numberstyle=\scriptsize| and \opt{numbersep=1em}.
+Numbers enabled by a custom style or \cs{lstset} also use source positions.
+Quotes reject negative \opt{stepnumber} values.
 Use \verb|\leanquote[highlight={145-148,153}]{Facet}| to shade source
 lines, even with numbers hidden. Change the background with
 \opt{highlightcolor=blue!10}. Hidden lines stay hidden.
@@ -764,6 +766,8 @@ authors on presenting the formal statements of machine-checked results to human 
   Check statement headers and guard against shared-line context exemptions.
   Flag incomplete string fragments, reject line filters in custom styles,
   report source locations in full summaries and warn about unused axiom allowances.
+  Preserve line positions when hiding field documentation and inheriting
+  numbering from styles. Check ordinary exported names against the source.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous

@@ -284,6 +284,47 @@ structure X where
             self.assertIn("ORIGINAL:" + str(number), log)
         self.assertNotIn("ORIGINAL:6", log)
 
+    def test_repeated_field_text_in_hidden_doc(self):
+        source = """structure X where
+  /-- Example:
+  a : Nat
+  -/
+  a : Nat
+  b : Nat
+"""
+        snippets, log = self.compile_tex({"A.lean": source}, r"""
+\leanquote[file=A.lean,fielddoc=false,numbers=left,sourceurl=https://x/]{X}
+""", preamble=r"\newcommand\href[2]{\typeout{URL:#1}#2}")
+        self.assertEqual(snippets, ["structure X where\n  a : Nat\n  b : Nat"])
+        self.assertEqual([line.split("#L")[1] for line in log.splitlines()
+                          if line.startswith("URL:")], ["1", "5", "6"])
+
+    def test_inherited_numbering(self):
+        for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
+            with self.subTest(name=name):
+                _, log = self.compile_tex({name: content}, r"""
+\leanquote[style=numbered]{good,bad}
+\leanquote[style=numbered,numbers=none]{good}
+\lstset{numbers=right,numberstyle=\showline}
+\leanquote{good}
+""", preamble=r"""
+\newcommand\showline[1]{\typeout{LINE:#1}#1}
+\newcommand\href[2]{\typeout{URL:#1}#2}
+\lstdefinestyle{numbered}{style=leanquote,numbers=left,numberstyle=\showline}
+\leanquotesetup{sourceurl=https://x/,file=""" + name + "}")
+                expected = ["5", "6", "9", "5", "6"]
+                self.assertEqual([line.split("#L")[1] for line in log.splitlines()
+                                  if line.startswith("URL:")], expected)
+                self.assertEqual([line[5:] for line in log.splitlines()
+                                  if line.startswith("LINE:")], expected)
+
+    def test_negative_stepnumber(self):
+        for options in ["numbers=left,stepnumber=-1", "style=reverse"]:
+            _, log = self.compile_tex({"A.lean": SOURCE},
+                r"\leanquote[file=A.lean," + options + "]{good}", success=False,
+                preamble=r"\lstdefinestyle{reverse}{style=leanquote,numbers=right,stepnumber=-1}")
+            self.assertIn("negative stepnumber", log)
+
     def test_invalid_selectors(self):
         for arg in ["lines=0-1", "lines=9-5", "lines=1-300", "line=7", "from=good",
                     "from=bad,to=good", "lines=5-6,line=5", "lines={5-6,6-7}", "lines={9-9,5-6}"]:
@@ -318,7 +359,8 @@ structure X where
         self.assertIn("ORIGINAL:3", log)
 
     def test_invalid_v4_range(self):
-        for data in [export().replace("@@range 5 0 6 9", "@@range 5 0 5 12"),
+        for data in [export().replace("@@begin Demo.bad", "@@begin Demo.wrong"),
+                     export().replace("@@range 5 0 6 9", "@@range 5 0 5 12"),
                      export().replace("@@selection 5 8 5 12", "@@selection 5 999 5 1000"),
                      export().replace("@@code   trivial", "@@code   changed"),
                      export().replace("@@range 5 0 6", "@@range 5 0 2000"),
