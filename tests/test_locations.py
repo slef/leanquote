@@ -39,6 +39,89 @@ def export():
 
 
 class LocationTests(TexTestCase):
+    def test_strict_badges(self):
+        files = {"A.leanquote": export(), "src/A.lean": SOURCE, "A.olean": "compiled",
+                 "A.trace": '{"depHash":"build-a"}'}
+        setup = r"\leanquotesetup{file=A.leanquote,verify=strict}"
+        self.compile_tex(files, r"\leanquote{good}", preamble=setup)
+        for quote, mark in [(r"\leanquote{bad}", "USES SORRY"),
+                            (r"\leanquote[lines=6-6]{}", "SOURCE ONLY"),
+                            (r"\leanquote{good}", "EXTRA AXIOMS")]:
+            with self.subTest(mark=mark):
+                if mark == "EXTRA AXIOMS":
+                    files["A.leanquote"] = export().replace("@@axioms \n", "@@axioms Demo.assumed\n")
+                _, log = self.compile_tex(files, quote, preamble=setup, success=False)
+                self.assertIn("Strict verification failed: " + mark, log)
+
+    def test_unicode_range(self):
+        data = export().replace("  trivial", "  exact ⟨⟩").replace("5 0 6 9", "5 0 6 10")
+        self.compile_tex({"A.leanquote": data}, r"\leanquote[file=A.leanquote]{good}")
+
+    def test_source_gaps(self):
+        src = "open Nat in\n-- why\n/-- docs -/\n@[simp]\n-- note\ntheorem t : True := by trivial\n"
+        _, log = self.compile_tex({"A.lean": src}, r"""
+\leanquote[doc,numbers=left]{t}
+\leanquote[line=4]{}
+""", preamble=r"""
+\leanquotesetup{file=A.lean,sourceurl=https://x/}
+\newcommand\href[2]{\typeout{URL:#1}#2}
+""")
+        self.assertEqual([line.split("#L")[1] for line in log.splitlines() if line.startswith("URL:")],
+                         ["1", "3", "4", "6"])
+
+    def test_highlight(self):
+        _, log = self.compile_tex({"A.lean": SOURCE}, r"""
+\leanquote[highlight={5-6,9}]{bad,good}
+\leanquote[highlight=6,numbers=right,lines={3-3,5-6}]{}
+\leanquote{good}
+""", preamble=r"""
+\leanquotesetup{file=A.lean}
+\ExplSyntaxOn
+\cs_new_eq:NN \oldhighlight \__leanquote_highlight:
+\cs_set_protected:Npn \__leanquote_highlight:
+  { \typeout{HIT:\arabic{lstnumber}} \oldhighlight }
+\ExplSyntaxOff
+""")
+        self.assertEqual([line for line in log.splitlines() if line.startswith("HIT:")],
+                         ["HIT:1", "HIT:3", "HIT:4", "HIT:4"])
+
+    def test_wrapped_highlight(self):
+        source = "def long := 1" + " + 1" * 40 + "\n"
+        snippets, _ = self.compile_tex({"A.lean": source}, r"""
+\leanquote[file=A.lean,box,highlight=1,highlightcolor=blue!10,numbers=left]{long}
+""")
+        self.assertEqual(snippets, [source.strip()])
+
+    def test_inline_files_and_commit(self):
+        sha = "abcdef01" * 5
+        data = export().replace("@@module A", f"@@module A\n@@commit {sha}\n@@gitstate clean")
+        _, log = self.compile_tex({"A.leanquote": data, "B.lean": "def x := 1\n"}, r"""
+\leanquotecommit\leanquotecommit*
+\leanquotesetup{sourceurl=https://x/}
+\leanquoteref[file=B.lean,text={another file}]{x}
+\leanquotelineref[file=B.lean]{x}
+\leanquoteref{good}
+""", preamble=r"""
+\leanquotesetup{file=A.leanquote,repository=https://x/}
+\newcommand\href[2]{\typeout{URL:#1}#2}
+""")
+        self.assertEqual(log.count("URL:https://x/commit/" + sha), 2)
+        self.assertEqual(log.count("URL:https://x/B.lean#L1"), 2)
+        self.assertIn("URL:https://x/src/A.lean#L5-L6", log)
+
+    def test_strict_and_location_errors(self):
+        old = export().replace("export 4", "export 3")
+        for opts, message in [
+            ("file=A.lean,verify=strict", "Strict verification failed"),
+            ("file=old.leanquote,numbers=left", "regenerate"),
+            ("file=A.lean,firstline=2", "firstline"),
+            ("file=A.lean,highlight=6-5", "source location"),
+        ]:
+            with self.subTest(opts=opts):
+                _, log = self.compile_tex({"A.lean": SOURCE, "old.leanquote": old},
+                    r"\leanquote[" + opts + "]{good}", success=False)
+                self.assertIn(message, log)
+
     def test_disjoint(self):
         for name, content in [("A.lean", SOURCE), ("A.leanquote", export())]:
             snippets, log = self.compile_tex({name: content}, r"""
@@ -235,7 +318,10 @@ structure X where
         self.assertIn("ORIGINAL:3", log)
 
     def test_invalid_v4_range(self):
-        for data in [export().replace("@@range 5 0 6", "@@range 5 0 2000"),
+        for data in [export().replace("@@range 5 0 6 9", "@@range 5 0 5 12"),
+                     export().replace("@@selection 5 8 5 12", "@@selection 5 999 5 1000"),
+                     export().replace("@@code   trivial", "@@code   changed"),
+                     export().replace("@@range 5 0 6", "@@range 5 0 2000"),
                      export().replace("@@selection 5 8 5 12\n", ""),
                      export().replace("@@selection 5 8 5 12", "@@selection 5 9 5 8")]:
             _, log = self.compile_tex({"A.leanquote": data},

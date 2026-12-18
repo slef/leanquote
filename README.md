@@ -79,6 +79,9 @@ independently, for one quote or with `\leanquotesetup`.
 - `numbers=left` or `numbers=right` shows original source lines. Use
   `numbers=none` to hide them. Customize the appearance with listings options
   such as `numberstyle=\scriptsize` and `numbersep=1em`.
+- Use `\leanquote[highlight={145-148,153}]{Facet}` to shade selected
+  source lines, even with numbers hidden. Set `highlightcolor=blue!10`
+  to change the default pale yellow. Hidden lines stay hidden.
 - Load `hyperref` and set `sourceurl` or `repository` to enable links.
   By default (`link=auto`), each visible number links to its line and the
   logo links to the first declaration. Neither is added automatically.
@@ -140,6 +143,18 @@ See \leanquoteref{Point} (line \leanquotelineref{Point}) and
 
 This prints a single line number or a range such as 28–29. With a recent
 export, `Lean~\leanquoteversion` prints the Lean version used for that export.
+For a committed source snapshot, `\leanquotecommit` prints eight hexadecimal
+digits and `\leanquotecommit*` prints the full hash. Both link to the commit
+when `repository` is configured and links are enabled. Missing or mismatched
+Git metadata causes an error when you explicitly request the hash.
+
+Override the file locally in either reference command. Use `text` for
+custom wording when also specifying a file.
+
+```latex
+See \leanquoteref[file=Geometry.lean,text={the facet definition}]{Facet}
+(lines \leanquotelineref[file=Geometry.lean]{Facet}).
+```
 
 #### Selecting a passage
 
@@ -167,6 +182,9 @@ separately, ignoring omitted declarations.
 
 Ambiguity warnings list candidate names and locations. Regenerate older
 exports with `leanquote-export` to enable all location features.
+Numbering and highlighting named declarations require direct source or a
+current export. Use `lines` in place of the unsupported listings option
+`firstline` so the displayed numbers and links match the source.
 
 ### Quoting context and custom snippets
 
@@ -258,6 +276,11 @@ shell escape:
   Without an export, a `sorry` in an imported file is not seen.
   `verify=false` disables verification marks and axiom/build checks.
 
+  For publication builds, `\leanquotesetup{verify=strict}` runs the same
+  checks as `verify=true` and raises a LaTeX error for every quote that
+  would receive a badge. Use `-halt-on-error` to stop at the first failure.
+  Strict mode still needs an export to check declaration-level axioms.
+
 ### Publishing: arXiv, CI, Overleaf
 
 ArXiv.org, CI builds and online editors compile the LaTeX themselves, usually without building Lean.
@@ -333,6 +356,8 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `file=<path>` | current file | select the file to quote; per-call overrides leave the default unchanged |
 | `doc` | false | also show each declaration's doc comment |
 | `numbers` | none | show source numbers on the left or right |
+| `highlight` | empty | shade source lines, e.g. `{12,15-18}` |
+| `highlightcolor` | `yellow!25` | background color of highlighted lines |
 | `line` | empty | select a declaration by physical line |
 | `lines` | empty | select inclusive ranges such as `{42-57,63-68}` |
 | `from`, `to` | empty | select a continuous passage by endpoint names |
@@ -349,7 +374,7 @@ with `\leanquotesetup{...}`. Per-call options override defaults for that quote o
 | `stringstyle=<commands>` | from style | font/color commands for string and character literals; default `\color{leanquotestring}` |
 | `project=<dir>/` | empty | root of the Lake project; `.lean` paths are relative to it |
 | `olean=<file>` | | the compiled file to compare with, if not at the standard place |
-| `verify=<mode>` | `auto` | `auto`: check available source/build/export metadata; `true`: also mark missing compiled files UNVERIFIED; `false`: disable verification (old name: `check`) |
+| `verify=<mode>` | `auto` | `auto` checks available metadata, `true` also marks missing builds, `strict` turns badges into errors, `false` disables verification (old name `check`) |
 | `root=<dir>/` | empty | prefix for an explicit export's recorded source path |
 | `source=<path>` | from export | complete source path overriding an explicit export's recorded path |
 | any other key | | passed to listings (e.g. `numbersep=1em`); setup settings follow the same group scope |

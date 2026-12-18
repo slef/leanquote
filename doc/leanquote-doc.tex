@@ -153,6 +153,12 @@ Enable either independently for a single quote or with \cs{leanquotesetup}.
 Use \opt{numbers=left} or \opt{numbers=right} for original line numbers
 and \opt{numbers=none} to hide them. Adjust their appearance with
 \verb|numberstyle=\scriptsize| and \opt{numbersep=1em}.
+Use \verb|\leanquote[highlight={145-148,153}]{Facet}| to shade source
+lines, even with numbers hidden. Change the background with
+\opt{highlightcolor=blue!10}. Hidden lines stay hidden.
+Numbering and highlighting named declarations require direct source or
+a current export. Use \opt{lines} in place of the unsupported
+\textsf{listings} option \opt{firstline} to preserve source positions.
 
 Load \textsf{hyperref} and set \opt{sourceurl} or \opt{repository} to enable
 links. With \opt{link=auto} (the default), each visible number links to its
@@ -223,6 +229,17 @@ See \leanquoteref{Point} (line \leanquotelineref{Point}) and
 The line reference prints a single number or a range such as 28--29.
 With a recent export, \verb|Lean~\leanquoteversion| prints the Lean
 version used for that export.
+For a committed source snapshot, \cs{leanquotecommit} prints the first
+eight hexadecimal digits and \verb|\leanquotecommit*| prints the full hash.
+Both link to the commit when \opt{repository} is configured and links are
+enabled. Requesting the hash without a matching commit raises an error.
+
+Override the current file for one reference with \opt{file}. Use
+\opt{text} to customize its wording.
+\begin{latexsrc}
+\leanquoteref[file=Geometry.lean,text={the facet definition}]{Facet}
+(lines \leanquotelineref[file=Geometry.lean]{Facet})
+\end{latexsrc}
 
 \paragraph{Selecting a passage.}
 Use one selector with an empty name list and \opt{imports=false}.
@@ -279,10 +296,12 @@ Option & Default & Meaning \\
 \opt{stringstyle} & from style & font and color commands for string and character literals \\
 \opt{project=}\meta{dir}\texttt{/} & empty & root of the Lake project \\
 \opt{olean=}\meta{file} & & compiled file to compare with, if not at the standard place \\
-\opt{verify=}\meta{mode} & \texttt{auto} & \texttt{auto}, \texttt{true} or \texttt{false}; see Section~\ref{sec:compiled} \\
+\opt{verify=}\meta{mode} & \texttt{auto} & \texttt{auto}, \texttt{true}, \texttt{strict} or \texttt{false} (Section~\ref{sec:compiled}) \\
 \opt{root=}\meta{dir}\texttt{/} & empty & prefix for an explicit export's recorded source path \\
 \opt{source=}\meta{path} & from export & complete source path overriding an explicit export's recorded path \\
 \opt{numbers} & none & show original line numbers on the left or right \\
+\opt{highlight} & empty & shade selected source lines \\
+\opt{highlightcolor} & \opt{yellow!25} & background color for selected lines \\
 \opt{line}, \opt{lines} & empty & select a declaration or an inclusive range of lines \\
 \opt{from}, \opt{to} & empty & select a passage between named endpoints \\
 \opt{sourceurl}, \opt{repository} & empty & manual URL prefix or repository for pinned links \\
@@ -495,10 +514,16 @@ The \opt{verify} option chooses how strict to be:
 \midrule
 \opt{verify=auto} (default) & checks as above & \textsc{unverified} & note in the log \\
 \opt{verify=true} (or \opt{verify}) & checks as above & \textsc{unverified} & \textsc{unverified} \\
+\opt{verify=strict} & error on any badge & error & error \\
 \opt{verify=false} & nothing & nothing & nothing \\
 \bottomrule
 \end{tabular}
 \end{center}
+For publication builds, \verb|\leanquotesetup{verify=strict}| applies the
+checks of \opt{verify=true} and raises a LaTeX error on every quote that
+would receive a badge. Use \texttt{-halt-on-error} to stop at the first
+failure. Declaration-level axiom checks still require an export.
+
 The default catches the common mistakes of editing the Lean file or breaking its build and then
 recompiling the paper. With no compiled file, it writes a note to the log
 (Section~\ref{sec:publishing}). With \opt{verify=true}, those quotes are marked too:
@@ -672,7 +697,9 @@ authors on presenting the formal statements of machine-checked results to human 
   numbers, source links, location and endpoint selectors, and candidate
   locations in ambiguity warnings. Support disjoint passages, whole-box
   links, Git revision links, \cs{leanquoteref}, \cs{leanquotelineref} and
-  \cs{leanquoteversion}.
+  \cs{leanquoteversion}. Add \cs{leanquotecommit}, per-reference file
+  selection, line highlighting and \opt{verify=strict}. Check export
+  ranges against the snapshot and preserve line positions across comments.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous
