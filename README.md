@@ -95,8 +95,8 @@ To link **within the PDF**, load `hyperref` and give the box a unique
 destination. This works independently of source links, even with `link=false`.
 
 ```latex
-See hyperlink{facet-def}{the definition below}.
-leanquote[hypertarget=facet-def]{Facet}
+See \hyperlink{facet-def}{the definition below}.
+\leanquote[hypertarget=facet-def]{Facet}
 ```
 
 Compile this example from the bundled `example/` directory with
@@ -192,7 +192,9 @@ Ambiguity warnings list candidate names and locations. Regenerate older
 exports with `leanquote-export` to enable all location features.
 Numbering and highlighting named declarations require direct source or a
 current export. Use `lines` in place of the unsupported listings options
-`firstline`, `linerange` and `emptylines` to preserve source positions.
+`firstline`, `lastline`, `linerange` and `emptylines` to preserve source
+positions. These restrictions also apply to custom listings styles used by
+`\leanquote`.
 
 ### Quoting context and custom snippets
 
@@ -307,7 +309,10 @@ For CI with a local Lean build, regenerate exports and compile with
 - `allowaxioms={MyProject.assumption,Other.fact}` accepts exactly those
   additional fully qualified axiom names. The list replaces any inherited
   list for that quote. Clear it with `allowaxioms={}`. It cannot excuse
-  `sorryAx`. Allowed dependencies are identified in the summary.
+  `sorryAx`. Allowed dependencies are identified in the summary. At the end
+  of the run, leanquote warns about unused document-wide allowances if it
+  checked at least one current axiom list under that setting. Per-quote and
+  group-local lists are excluded. This warning is independent of `summary`.
 
 `summary=auto` prints per-file results at the end of the log, including
 Lean and Git metadata when available. For example,
@@ -319,7 +324,8 @@ leanquote summary: quotes 2, declarations 3 (2 unique), files 1
  Quote 2: Geometry.main -- USES SORRY
 ```
 
-`summary=full` lists each item, including successful checks. `summary=false`
+`summary=full` lists each item with its original lines when available, e.g.
+`Quote 1: Geometry.main (42-48) -- axiom check passed`. `summary=false`
 excludes quotes from the summary without changing verification or warnings.
 Counts distinguish declaration occurrences from unique declarations within
 each input. Complete declarations in exported passages count individually.

@@ -164,8 +164,9 @@ lines, even with numbers hidden. Change the background with
 \opt{highlightcolor=blue!10}. Hidden lines stay hidden.
 Numbering and highlighting named declarations require direct source or
 a current export. Use \opt{lines} in place of the unsupported
-\textsf{listings} options \opt{firstline}, \opt{linerange} and
-\opt{emptylines} to preserve source positions.
+\textsf{listings} options \opt{firstline}, \opt{lastline}, \opt{linerange}
+and \opt{emptylines} to preserve source positions. This restriction also
+applies to custom styles used by \cs{leanquote}.
 
 Load \textsf{hyperref} and set \opt{sourceurl} or \opt{repository} to enable
 links. With \opt{link=auto} (the default), each visible number links to its
@@ -559,6 +560,10 @@ files. Explicit \texttt{.leanquote} inputs still work.
 Use \verb|allowaxioms={MyProject.assumption,Other.fact}| to accept specific
 additional axioms by full name. Each list replaces the inherited list.
 Clear it with \verb|allowaxioms={}|. The list cannot excuse \texttt{sorryAx}.
+At the end of the run, leanquote warns about unused document-wide allowances
+if it checked at least one current axiom list under that setting. This
+warning excludes per-quote and group-local lists and works even with
+\opt{summary=false}.
 
 \paragraph{Verification summary.}
 At the end of the run, \opt{summary=auto} lists results by input file,
@@ -573,7 +578,9 @@ leanquote summary: quotes 2, declarations 3 (2 unique), files 1
 Repeated declarations count separately, with unique declarations counted
 within each input. Complete declarations in exported passages count
 individually. Context and uncovered snippets receive separate results.
-\opt{summary=full} lists each item. \opt{summary=false} excludes quotes
+\opt{summary=full} lists each item with its original lines when available,
+for example \verb|Geometry.main (42-48) -- axiom check passed|.
+\opt{summary=false} excludes quotes
 from the summary without changing their verification. Inline references
 do not count as quotes.
 
@@ -755,6 +762,8 @@ authors on presenting the formal statements of machine-checked results to human 
   ranges against the snapshot and preserve line positions across comments.
   Add \opt{export}, \opt{summary}, \opt{allowaxioms} and single-line selectors.
   Check statement headers and guard against shared-line context exemptions.
+  Flag incomplete string fragments, reject line filters in custom styles,
+  report source locations in full summaries and warn about unused axiom allowances.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous
