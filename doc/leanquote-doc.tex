@@ -20,7 +20,7 @@
 \title{The \textsf{leanquote} package\\[0.3em]
   \large Quote Lean declarations in \LaTeX{} by name}
 \author{Stefan Langerman \and Erik D. Demaine}
-\date{Version 0.22, 2026-12-17\\\url{https://github.com/slef/leanquote}}
+\date{Version 0.22, 2026-12-18\\\url{https://github.com/slef/leanquote}}
 
 \begin{document}
 \sloppy
@@ -482,10 +482,7 @@ Without an export, the scanner recognizes this layout, not arbitrary Lean syntax
 Unlisted continuation lines in column~0 are cut short. Use an export for unusual layouts
 or declarations introduced by macros.
 
-The package writes one temporary file
-\meta{jobname}\texttt{-leanquote-}\meta{n}\texttt{.lean} per listing.
-These files are not deleted automatically. You might add \verb|*-leanquote-*.lean|
-to \texttt{.gitignore}.
+\textsf{leanquote} renders quotes in memory without writing temporary \texttt{.lean} files.
 
 \section{What has Lean checked?}\label{sec:compiled}
 
@@ -754,7 +751,7 @@ authors on presenting the formal statements of machine-checked results to human 
 \begin{description}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
-\item[0.22 (2026-12-17)] Record declaration and name ranges in v4 exports.
+\item[0.22 (2026-12-18)] Record declaration and name ranges in v4 exports.
   Verify labels, regions and passages by source location. Add original line
   numbers, source links, location and endpoint selectors, and candidate
   locations in ambiguity warnings. Support disjoint passages, whole-box
@@ -768,6 +765,7 @@ authors on presenting the formal statements of machine-checked results to human 
   report source locations in full summaries and warn about unused axiom allowances.
   Preserve line positions when hiding field documentation and inheriting
   numbering from styles. Check ordinary exported names against the source.
+  Render quotes in memory, eliminating temporary \texttt{.lean} files.
 \item[0.21 (2026-12-17)] Index sources and exports once per run, cache verification
   results, and speed up parsing and highlighting. Add \opt{breakable} and
   \opt{fielddoc} (both default to true). Quote context commands, anonymous

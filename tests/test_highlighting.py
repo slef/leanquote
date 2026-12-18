@@ -35,6 +35,15 @@ class HighlightingTests(TexTestCase):
             for component, expected in zip(actual, color):
                 self.assertAlmostEqual(component, expected, delta=0.0001)
 
+    def test_quote_replays_verbatim_text_like_a_file(self):
+        code = ("def value : Nat := by\n"
+                "  -- \\end{lstlisting} % $ { # } & _\n"
+                "  let α := 42\n"
+                "  exact α\n")
+        quoted = self.render(code, body=r"\leanquote[file=Fixture.lean,verify=false]{value}")
+        self.assertEqual(quoted, self.render(code))
+        self.assertIn(("exact", 4), [(token, line) for token, _, line in quoted])
+
     def test_tex_escapes_preserve_following_code_colors(self):
         for annotation, options in [
             (r"(*@\textbf{note}@*)", r"escapeinside={(*@}{@*)}"),

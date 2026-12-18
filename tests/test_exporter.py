@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tex_support import CAPTURE, captured_quotes
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "lean" / "LeanQuoteExport.lean"
@@ -480,14 +482,12 @@ srcDir = "lib-src"
 \begin{document}
 BODY
 \end{document}
-""".replace("BODY", body), encoding="utf-8")
+""".replace("BODY", CAPTURE + body), encoding="utf-8")
         output = run(self.work, engine, "-halt-on-error", "-interaction=nonstopmode", "proofs.tex")
         self.assertNotIn("LEANQUOTE-BADGE:", output)
         expected = ["\n".join(self.entries["Example." + name]["statement"]) for name in names]
         self.assertTrue(all(expected), "Every representative theorem needs a prepared view")
-        paths = sorted(self.work.glob("proofs-leanquote-*.lean"),
-                       key=lambda path: int(path.stem.rsplit("-", 1)[1]))
-        self.assertEqual([path.read_text(encoding="utf-8").strip() for path in paths],
+        self.assertEqual(captured_quotes(self.work),
                          [text for text in expected for _ in range(2)])
 
     def test_statements_use_outer_lean_syntax_and_keep_original_source(self):

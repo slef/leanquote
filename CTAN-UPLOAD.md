@@ -12,7 +12,7 @@ Upload page: https://ctan.org/upload. Build the archive with `./make-ctan.sh`.
 | Home page | https://github.com/slef/leanquote |
 | Bug tracker | https://github.com/slef/leanquote/issues |
 | Repository | https://github.com/slef/leanquote |
-| Version | 0.22 2026-12-17 |
+| Version | 0.22 2026-12-18 |
 | Summary | Quote Lean 4 declarations in LaTeX by name |
 | Topics | listing, verbatim, proof (formal), maths (computer-assisted) |
 

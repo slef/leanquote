@@ -559,8 +559,7 @@ cd example && TEXINPUTS=../latex: pdflatex example.tex
 - Quotes work in figure bodies, ordinary macro arguments, and footnotes; this does not imply
   support for complete listings in moving arguments such as caption or heading text.
 
-Each listing writes a generated `<jobname>-leanquote-<n>.lean` file. These files are not
-deleted automatically; you might add `*-leanquote-*.lean` to `.gitignore`.
+Leanquote renders quotes in memory without writing temporary `.lean` files.
 
 Tested with pdfLaTeX, LuaLaTeX and XeLaTeX from TeX Live 2025, and with Lean v4.26.0,
 v4.29.1, v4.31.0 and v4.35.0 (exporter).

@@ -12,6 +12,8 @@ import tempfile
 import textwrap
 import unittest
 
+from tex_support import CAPTURE, captured_quotes
+
 
 ENGINE = os.environ.get("LEANQUOTE_TEX_ENGINE", "pdflatex")
 PACKAGE = Path(__file__).resolve().parents[1] / "latex" / "leanquote.sty"
@@ -303,7 +305,7 @@ class ParsingTests(unittest.TestCase):
                 (work / "Saved.leanquote").write_text(export, encoding="utf-8")
             (work / "parsing.tex").write_text("\n".join([
                 r"\documentclass{article}", r"\usepackage[T1]{fontenc}",
-                r"\usepackage{leanquote}",
+                r"\usepackage{leanquote}", CAPTURE,
                 r"\leanquotesetup{verify=false,box=false}",
                 r"\leanquotesetup{file=Fixture.lean}",
                 r"\begin{document}", body, r"\end{document}", "",
@@ -314,9 +316,7 @@ class ParsingTests(unittest.TestCase):
                 text=True, encoding="utf-8", errors="replace", timeout=60,
             )
             self.assertEqual(result.returncode == 0, success, result.stdout[-5000:])
-            paths = sorted(work.glob("parsing-leanquote-*.lean"),
-                           key=lambda path: int(path.stem.rsplit("-", 1)[1]))
-            return [path.read_text(encoding="utf-8").strip() for path in paths], result.stdout
+            return captured_quotes(work), result.stdout
 
     def test_namespaces_sections_and_dotted_suffixes(self):
         snippets, output = self.compile(NAMESPACES, r'''
@@ -856,7 +856,7 @@ class ParsingTests(unittest.TestCase):
             -/
             def text : String := "import Fake.String"
         '''), r"\leanquote[imports]{}", success=False)
-        self.assertEqual(snippets, [""])
+        self.assertEqual(snippets, [])
         self.assertIn("No import lines found", output)
 
     @unittest.skipUnless(shutil.which("lean"), "Lean is not installed")

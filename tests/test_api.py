@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from export_support import make_export
+from tex_support import CAPTURE, captured_quotes
 
 ENGINE = os.environ.get("LEANQUOTE_TEX_ENGINE", "pdflatex")
 PACKAGE = Path(__file__).resolve().parents[1] / "latex" / "leanquote.sty"
@@ -46,7 +47,7 @@ class FileSelectionTests(unittest.TestCase):
             (work / "api.tex").write_text(
                 "\n".join([
                     r"\documentclass{article}", r"\usepackage[T1]{fontenc}",
-                    before_package, r"\usepackage{leanquote}",
+                    before_package, r"\usepackage{leanquote}", CAPTURE,
                     r"\leanquotesetup{project=project/,verify=false,box=false}",
                     preamble, r"\begin{document}", body, r"\end{document}", "",
                 ]),
@@ -58,11 +59,7 @@ class FileSelectionTests(unittest.TestCase):
                 text=True, encoding="utf-8", errors="replace", timeout=60,
             )
             self.assertEqual(result.returncode == 0, success, result.stdout[-5000:])
-            paths = sorted(
-                work.glob("api-leanquote-*.lean"),
-                key=lambda path: int(path.stem.rsplit("-", 1)[1]),
-            )
-            return [path.read_text(encoding="utf-8").strip() for path in paths], result.stdout
+            return captured_quotes(work), result.stdout
 
     def test_explicit_files_without_default(self):
         snippets, _ = self.compile(r"""

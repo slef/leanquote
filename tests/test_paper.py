@@ -8,6 +8,18 @@ from tex_support import ENGINE, TexTestCase
 
 
 class PaperTests(TexTestCase):
+    def test_large_listing_reaches_last_line(self):
+        lines = ["def value : Nat := by"] + ["  -- a line of proof commentary"] * 1000 + ["  exact 42"]
+        snippets, log = self.compile_tex({"A.lean": "\n".join(lines) + "\n"},
+            r"\leanquote[file=A.lean,verify=false]{value}", preamble=r"""
+\makeatletter
+\lst@AddToHook{OutputBox}{\ifnum\lst@lineno=1002\relax
+  \typeout{LAST-LINE:\the\lst@token}\fi}
+\makeatother
+""")
+        self.assertEqual(snippets, ["\n".join(lines)])
+        self.assertIn("LAST-LINE:exact", log)
+
     def test_source_index_benchmark(self):
         # 350 lines, about 16 KB. Count scans independently of CPU speed.
         declarations = [

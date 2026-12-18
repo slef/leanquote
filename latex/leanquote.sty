@@ -25,7 +25,7 @@
 %
 % Copyright 2026 Stefan Langerman and Erik D. Demaine. MIT License.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{leanquote}{2026-12-17}{0.22}{Typeset Lean declarations by name}
+\ProvidesExplPackage{leanquote}{2026-12-18}{0.22}{Typeset Lean declarations by name}
 \RequirePackage{listings}
 \RequirePackage{xcolor}
 \RequirePackage{graphicx}
@@ -234,7 +234,7 @@
 
 % ---------------------------------------------------------------- state
 \ior_new:N \g__leanquote_ior
-\iow_new:N \g__leanquote_iow
+\seq_new:N \l__leanquote_listing_seq
 
 % TeX's line reader discards trailing ASCII spaces before tokenization, even
 % with \readline. Decode raw bytes instead, preserving spaces inside literals
@@ -291,7 +291,6 @@
 \int_new:N \g__leanquote_count_int
 \str_new:N \l__leanquote_name_str
 \str_new:N \l__leanquote_file_str
-\str_new:N \l__leanquote_out_str
 \bool_new:N \l__leanquote_inside_bool
 \bool_new:N \l__leanquote_found_bool
 \bool_new:N \l__leanquote_first_bool
@@ -1313,7 +1312,7 @@
     \bool_if:nF { \l_leanquote_fielddoc_bool || \l__leanquote_passage_bool }
       { \__leanquote_filter_docs: }
     \__leanquote_map_numbers:
-    \seq_map_inline:Nn \l__leanquote_buf_seq { \iow_now:Nn \g__leanquote_iow {##1} }
+    \seq_concat:NNN \l__leanquote_listing_seq \l__leanquote_listing_seq \l__leanquote_buf_seq
     \seq_clear:N \l__leanquote_buf_seq
   }
 
@@ -1458,7 +1457,7 @@
                     \int_compare:nNnT \l__leanquote_left_int > { \l__leanquote_stop_int + 1 }
                       {
                         \__leanquote_emit_passage:
-                        \iow_now:Nn \g__leanquote_iow { --~... }
+                        \seq_put_right:Nn \l__leanquote_listing_seq { --~... }
                         \int_incr:N \l__leanquote_output_int
                         \int_set_eq:NN \l__leanquote_start_int \l__leanquote_left_int
                       }
@@ -3434,9 +3433,7 @@
     \__leanquote_open:n {#1}
     \__leanquote_prepare_selection:n {#2}
     \int_gincr:N \g__leanquote_count_int
-    \str_set:Ne \l__leanquote_out_str
-      { \c_sys_jobname_str -leanquote- \int_use:N \g__leanquote_count_int .lean }
-    \iow_open:Nn \g__leanquote_iow { \l__leanquote_out_str }
+    \seq_clear:N \l__leanquote_listing_seq
     \__leanquote_report_begin:
     \bool_set_true:N \l__leanquote_first_bool
     \bool_if:NT \l_leanquote_imports_bool
@@ -3469,7 +3466,7 @@
         \tl_set:Ne \l_tmpa_tl { \tl_to_str:n {##1} }
         \tl_trim_spaces:N \l_tmpa_tl
         \str_set:NV \l__leanquote_name_str \l_tmpa_tl
-        \bool_if:NF \l__leanquote_first_bool { \iow_now:Nn \g__leanquote_iow { } \int_incr:N \l__leanquote_output_int }
+        \bool_if:NF \l__leanquote_first_bool { \seq_put_right:Nn \l__leanquote_listing_seq { } \int_incr:N \l__leanquote_output_int }
         \seq_clear:N \l__leanquote_buf_seq
         \bool_set_false:N \l__leanquote_first_bool
         \bool_set_true:N \l__leanquote_hasdecl_bool
@@ -3482,7 +3479,6 @@
           { \__leanquote_ambiguous:n {#1} }
         \__leanquote_flush:
       }
-    \iow_close:N \g__leanquote_iow
     % The mark, most serious first; the build log's file-level sorry only without an export.
     \tl_clear:N \l__leanquote_mark_tl
     \bool_if:NTF \l__leanquote_unverified_bool
@@ -3542,12 +3538,8 @@
             \tl_put_right:Nn \l__leanquote_lst_tl { , firstnumber=1 }
           }
       }
-    \use:e
-      {
-        \exp_not:N \lstinputlisting
-          [ style = \l_leanquote_style_tl \exp_not:V \l__leanquote_lst_tl , leanquotepositions=true ]
-          { \l__leanquote_out_str }
-      }
+    \exp_args:Ne \__leanquote_listing:n
+      { style = \l_leanquote_style_tl \exp_not:V \l__leanquote_lst_tl , leanquotepositions=true }
     \bool_if:NT \l_leanquote_box_bool { \end{leanquotebox} }
   }
 \msg_new:nnn { leanquote } { no-current-file }
@@ -4403,6 +4395,35 @@
       }
     \__leanquote_render_environment:w
   }
+% Follow listings' display lifecycle (\lst@InputListing), keeping a unique
+% name for counters and captions. Both the lexer and TeX read the same lines.
+\cs_new_protected:Npn \__leanquote_listing:n #1
+  {
+    \group_begin:
+      \lsthk@PreSet
+      \cs_gset:Npe \lst@intname
+        { \c_sys_jobname_str -leanquote- \int_use:N \g__leanquote_count_int .lean }
+      \lstset{#1}
+      \lsthk@DisplayStyle
+      \char_set_catcode_active:n {13}
+      \cs_set_protected:Npn \__leanquote_render_map:n ##1
+        { \seq_map_inline:Nn \l__leanquote_listing_seq {##1} }
+      \lst@Init\relax
+      \cs_set_eq:NN \lst@gobble \z@
+      \lst@SkipToFirst
+      \lst@ifprint
+        % Rescan verbatim text under listings' catcodes, including any TeX
+        % escapes. scantokens supplies the final line ending itself.
+        \tex_newlinechar:D = 10 \scan_stop:
+        \exp_args:Ne \tex_scantokens:D
+          { \seq_use:Nn \l__leanquote_listing_seq { ^^J } }
+      \fi
+      \lst@DeInit
+    \group_end:
+    \lst@doendpe \@newlistfalse \ignorespaces
+  }
+\cs_new_protected:Npn \__leanquote_render_map:n
+  { \__leanquote_map_file:nn { \lst@intname } }
 \cs_new_protected:Npn \__leanquote_render_init:
   {
     \int_zero:N \l__leanquote_render_file_lines_int
@@ -4424,7 +4445,7 @@
           \bool_set_true:N \l__leanquote_render_file_bool
           \int_set:Nn \l__leanquote_render_trailing_line_int {-1}
           \int_zero:N \l__leanquote_render_lines_int
-          \__leanquote_map_file:nn { \lst@intname }
+          \__leanquote_render_map:n
             {
               \__leanquote_render_prepare:n {##1}
               \__leanquote_render_save_line:
