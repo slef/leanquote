@@ -443,6 +443,25 @@ def after : Nat := 1
                 rendered = self.render('', body=body)
                 self.assert_paint(rendered, 'sorry', 1, (1, .5, 0))
 
+    def test_affine_isometry_equiv_superscripts(self):
+        tokens = [token for token, _, _ in self.render("≃ᵃⁱ\n")]
+        self.assertEqual(len(tokens), 3, tokens)
+        self.assertIn(r"\simeq", tokens[0])
+        self.assertIn(r"^{\mathrm a}", tokens[1])
+        self.assertIn(r"^{\mathrm i}", tokens[2])
+
+    def test_prismatoid_mathlib_symbols(self):
+        tokens = [token for token, _, _ in self.render("▸⊢⟪⟫↥≃ₜ×ˢ⬝ᵥ→ₗ⨯₃𝓝ᗮ𝒫\n")]
+        expected = [
+            r"\leanquote@triangle", r"\vdash", r"\langle \!\langle", r"\rangle \!\rangle",
+            r"\mapsto", r"\simeq", r"_{\mathrm t}", r"\times", r"^{\mathrm s}",
+            r"\cdot", r"_{\mathrm v}", r"\to", r"_{\mathrm l}", r"\times", "_3",
+            r"\mathcal {N}", r"^{\perp", r"\mathcal {P}",
+        ]
+        self.assertEqual(len(tokens), len(expected), tokens)
+        for symbol, token in zip(expected, tokens):
+            self.assertIn(symbol, token)
+
     def test_unicode_replacements_follow_buffered_ascii(self):
         _, output = self.compile_tex(
             {"A.lean": "def Natα : Nat := 1\ndef Nat₁ : Nat := 2\n"},

@@ -54,10 +54,12 @@ Path options accept expandable macros, evaluated when each quote runs; for examp
 
 With `proof=false`, current exports supply Lean-derived theorem and lemma statements, preserving
 the author's notation and parameter defaults. Without an export, or with an older export,
-LaTeX hides assignment proofs conservatively after simple signatures, recognizing `by`
-proofs and single references. Unparenthesized term-control constructs, equation or
-`where` proofs, proofs containing further assignments or branches, and ambiguous term proofs
-stay complete, with a warning. An exported theorem with no prepared statement also stays complete.
+LaTeX can hide `by` proofs, single references, and simple applications such as
+`:= AbstractBridge.foo d hd`. Statements may use unparenthesized `fun` or `λ`.
+Top-level constructs such as `let`, `do`, or `fun | ...` in the statement still trigger a
+warning and keep the full declaration. So do equation and `where` proofs, proofs with
+further assignments or branches, and ambiguous term proofs.
+An exported theorem with no prepared statement also stays complete.
 This warning does not change verification marks; definitions always keep their bodies.
 
 The Boolean `imports` option prepends the import block once, before the named declarations,

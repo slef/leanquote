@@ -25,7 +25,7 @@
 %
 % Copyright 2026 Stefan Langerman and Erik D. Demaine. MIT License.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesExplPackage{leanquote}{2026-12-18}{0.22}{Typeset Lean declarations by name}
+\ProvidesExplPackage{leanquote}{2026-12-19}{0.23}{Typeset Lean declarations by name}
 \RequirePackage{listings}
 \RequirePackage{xcolor}
 \RequirePackage{graphicx}
@@ -880,7 +880,7 @@
       }
       {
         \regex_match:nVT
-          { \A (?:where|let|have|letI|haveI|let_fun|let_delayed|let_tmp|let_|fun|
+          { \A (?:where|let|have|letI|haveI|let_fun|let_delayed|let_tmp|let_|
                    match|nomatch|do|if|try|for|unless|while|by|calc|show) \Z }
           \l__leanquote_proof_word_str
           { \bool_set_true:N \l__leanquote_proof_uncertain_bool }
@@ -919,9 +919,6 @@
                 {125} { \int_decr:N \l__leanquote_depth_int }
                 {10217} { \int_decr:N \l__leanquote_depth_int } % ⟩
                 {10628} { \int_decr:N \l__leanquote_depth_int } % ⦄
-                {955}
-                  { \int_compare:nNnT { \l__leanquote_depth_int } = {0}
-                      { \bool_set_true:N \l__leanquote_proof_uncertain_bool } }
                 {124}
                   {
                     \bool_lazy_all:nT
@@ -994,11 +991,12 @@
     \seq_map_inline:Nn \l__leanquote_buf_seq { \__leanquote_proof_line:n {##1} }
     \bool_if:NT \l__leanquote_intheorem_bool
       {
-        % A candidate followed by a tactic proof or a single reference is
-        % recognizable. Other term bodies can contain another declaration-like
-        % delimiter; keep the whole quote instead of guessing its interpretation.
+        % Accept tactic proofs or a reference with optional arguments.
+        % Allow one level of parentheses, but no assignments or term separators.
         \regex_match:nVF
-          { \A \s* (?: by (?:\s|\Z) .* | [^\s:;=|()\[\]\{\}]+ \s* ) \Z }
+          { \A \s* (?: by (?:\s|\Z) .* |
+              [^\s:;=|()\[\]\{\}]+
+              (?: \s+ (?: [^\s:;=|()\[\]\{\}]+ | \( [^:;=|()\[\]\{\}]* \) ) )* \s* ) \Z }
           \l__leanquote_proof_body_str
           { \bool_set_true:N \l__leanquote_proof_uncertain_bool }
         % A `by` term may itself belong to a custom statement notation. A
@@ -3762,6 +3760,9 @@
       \else \let\lst@thestyle\lst@currstyle \fi
     \fi
   \fi}
+% Use the filled triangle when available without requiring amssymb.
+\def\leanquote@triangle{%
+  \ifdefined\blacktriangleright\blacktriangleright\else\triangleright\fi}
 % Lean's Unicode symbols, typeset as math. Under pdfLaTeX they become listings `literate`
 % replacements; under LuaLaTeX and XeLaTeX they are made active inside listings.
 \def\leanquote@table{%
@@ -3773,6 +3774,7 @@
   \leanquote@pair{ℝ}{\mathbb{R}}%
   \leanquote@pair{ℂ}{\mathbb{C}}%
   \leanquote@pair{↑}{\uparrow}%
+  \leanquote@pair{↥}{\rotatebox{90}{$\mapsto$}}%
   \leanquote@pair{↓}{\downarrow}%
   \leanquote@pair{⇑}{\Uparrow}%
   \leanquote@pair{⇓}{\Downarrow}%
@@ -3786,6 +3788,8 @@
   \leanquote@pair{‘}{\mbox{\textquoteleft}}%
   \leanquote@pair{’}{\mbox{\textquoteright}}%
   \leanquote@pair{𝓟}{\boldsymbol{\mathcal{P}}}%
+  \leanquote@pair{𝒫}{\mathcal{P}}%
+  \leanquote@pair{𝓝}{\boldsymbol{\mathcal{N}}}%
   \leanquote@pair{→}{\to}%
   \leanquote@pair{←}{\leftarrow}%
   \leanquote@pair{↔}{\leftrightarrow}%
@@ -3817,18 +3821,25 @@
   \leanquote@pair{∂}{\partial}%
   \leanquote@pair{∘}{\circ}%
   \leanquote@pair{×}{\times}%
+  \leanquote@pair{⨯}{\times}%
+  \leanquote@pair{⬝}{\cdot}%
   \leanquote@pair{·}{\cdot}%
   \leanquote@pair{•}{\bullet}%
   \leanquote@pair{√}{\surd}%
   \leanquote@pair{∞}{\infty}%
   \leanquote@pair{⊤}{\top}%
   \leanquote@pair{⊥}{\bot}%
+  \leanquote@pair{ᗮ}{^{\perp}}%
+  \leanquote@pair{⊢}{\vdash}%
+  \leanquote@pair{▸}{\leanquote@triangle}%
   \leanquote@pair{≃}{\simeq}%
   \leanquote@pair{≅}{\cong}%
   \leanquote@pair{∣}{\mid}%
   \leanquote@pair{‖}{\|}%
   \leanquote@pair{⟨}{\langle}%
   \leanquote@pair{⟩}{\rangle}%
+  \leanquote@pair{⟪}{\langle\!\langle}%
+  \leanquote@pair{⟫}{\rangle\!\rangle}%
   \leanquote@pair{⦃}{\{\!|}%
   \leanquote@pair{⦄}{|\!\}}%
   \leanquote@pair{⨅}{\bigwedge}%
@@ -3876,6 +3887,9 @@
   \leanquote@pair{₉}{_9}%
   \leanquote@pair{ᵢ}{_i}%
   \leanquote@pair{ⱼ}{_j}%
+  \leanquote@pair{ₗ}{_{\mathrm l}}%
+  \leanquote@pair{ₜ}{_{\mathrm t}}%
+  \leanquote@pair{ᵥ}{_{\mathrm v}}%
   \leanquote@pair{⁰}{^0}%
   \leanquote@pair{¹}{^1}%
   \leanquote@pair{²}{^2}%
@@ -3888,9 +3902,12 @@
   \leanquote@pair{⁹}{^9}%
   \leanquote@pair{⁻}{^-}%
   \leanquote@pair{ⁿ}{^n}%
+  \leanquote@pair{ᵃ}{^{\mathrm a}}%
   \leanquote@pair{ᶜ}{^c}%
   \leanquote@pair{ᶠ}{^{\mathsf f}}%
+  \leanquote@pair{ⁱ}{^{\mathrm i}}%
   \leanquote@pair{ᵐ}{^{\mathrm m}}%
+  \leanquote@pair{ˢ}{^{\mathrm s}}%
   \leanquote@pair{ℓ}{\ell}%
 }
 \ExplSyntaxOn

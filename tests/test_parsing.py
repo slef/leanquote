@@ -353,7 +353,41 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(snippets, declarations)
         self.compile(lean, r"\leanquote{abbrev}", success=False)
 
-    def test_uncertain_term_proof_or_delimiter_keeps_every_source_line(self):
+    def test_lambda_statements_with_bridge_proofs(self):
+        declarations = [
+            "theorem bridgeFun (d : ℕ) (hd : 3 ≤ d) :\n"
+            "  CoREComplete fun P : Prototile d => Connected P ∧ Tiles P :=\n"
+            "  AbstractBridge.foo d hd",
+            "theorem bridgeLambda (d : ℕ) (hd : 3 ≤ d) :\n"
+            "  CoREComplete λ P : Prototile d => Connected P ∧ Tiles P := AbstractBridge.foo d hd",
+            "theorem grouped : True := id (id trivial)",
+        ]
+        body = "".join(r"\leanquote[proof=false]{" + decl.split()[1] + "}"
+                       for decl in declarations)
+        snippets, output = self.compile("\n".join(declarations) + "\n", body)
+        self.assertEqual(snippets, [decl.split(" :=")[0] + " := ..." for decl in declarations])
+        self.assertNotIn("Cannot safely hide", output)
+
+    def test_ambiguous_lambda_statements_and_term_proofs_stay_complete(self):
+        declarations = [
+            "theorem binding : All fun x => let p := True; p := trivial",
+            "theorem casesFun : All fun | _ => True := trivial",
+            "theorem action : All fun x => Id.run do return True := trivial",
+            "theorem conditional : All λ x => if x then True else True := trivial",
+            "theorem letLambda : let_λ p := True; p := trivial",
+            "theorem assignment : PickType False := id True := trivial",
+            "theorem branch : PickType False := id True\n  | _ => trivial",
+            "theorem fields : PickType False := id EmptyTruth where",
+            "theorem separator : True := f x; g y",
+            "theorem unmatched : True := id (id trivial",
+        ]
+        body = "".join(r"\leanquote[proof=false]{" + decl.split()[1] + "}"
+                       for decl in declarations)
+        snippets, output = self.compile("\n".join(declarations) + "\n", body)
+        self.assertEqual(snippets, declarations)
+        self.assertEqual(output.count("Cannot safely hide"), len(declarations))
+
+    def test_term_proofs_and_custom_delimiters(self):
         declarations = [
             "theorem reference : True := True.intro",
             "theorem argument : True ∧ True := And.intro trivial trivial",
@@ -363,9 +397,10 @@ class ParsingTests(unittest.TestCase):
         body = "".join(r"\leanquote[proof=false]{" + name + "}"
                        for name in ["reference", "argument", "bracketed"])
         snippets, output = self.compile(lean, body, olean=bool(shutil.which("lean")))
-        self.assertEqual(snippets, ["theorem reference : True := ...", declarations[1],
+        self.assertEqual(snippets, ["theorem reference : True := ...",
+                                   "theorem argument : True ∧ True := ...",
                                    "theorem bracketed : (let p := True; p) := ..."])
-        self.assertEqual(output.count("Cannot safely hide"), 1)
+        self.assertNotIn("Cannot safely hide", output)
 
         # A custom statement notation may itself contain :=. A candidate whose
         # remaining text contains another delimiter must never become a quote.

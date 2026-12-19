@@ -20,7 +20,7 @@
 \title{The \textsf{leanquote} package\\[0.3em]
   \large Quote Lean declarations in \LaTeX{} by name}
 \author{Stefan Langerman \and Erik D. Demaine}
-\date{Version 0.22, 2026-12-18\\\url{https://github.com/slef/leanquote}}
+\date{Version 0.23, 2026-12-19\\\url{https://github.com/slef/leanquote}}
 
 \begin{document}
 \sloppy
@@ -135,9 +135,11 @@ preserving the author's notation and parameter defaults. For example, from the p
 \leanquote[file=../example/Abstract.leanquote,root=../example/,proof=false]{tiling_coRE_complete}
 
 \noindent Source-only quotes and older exports use conservative \LaTeX{} proof hiding.
-After simple signatures, \texttt{by} proofs and single references can be hidden.
-Unparenthesized term-control constructs, equation or \texttt{where} proofs, proofs with
-further assignments or branches, and ambiguous term proofs stay complete, with a warning.
+They can hide \texttt{by} proofs, single references, and simple applications such as
+\texttt{:= AbstractBridge.foo d hd}. Statements may use unparenthesized \texttt{fun}
+or $\lambda$. Top-level constructs such as \texttt{let}, \texttt{do}, or \texttt{fun | ...}
+in the statement still trigger a warning and keep the full declaration. So do equation
+and \texttt{where} proofs, proofs with further assignments or branches, and ambiguous term proofs.
 An exported theorem without a prepared statement also stays complete. This warning does not change verification marks.
 Definitions always keep their bodies. Set \opt{proof=false} in \cs{leanquotesetup} to request
 statement-only output throughout.
@@ -751,6 +753,10 @@ authors on presenting the formal statements of machine-checked results to human 
 \begin{description}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\item[0.23 (2026-12-19)] With \opt{proof=false}, source-only quotes and older
+  exports now support unparenthesized \texttt{fun} and $\lambda$ in statements
+  and simple function applications as proofs. Add 16 Unicode mappings for
+  Lean and Mathlib, including affine isometries, inner products and proof symbols.
 \item[0.22 (2026-12-18)] Record declaration and name ranges in v4 exports.
   Verify labels, regions and passages by source location. Add original line
   numbers, source links, location and endpoint selectors, and candidate
