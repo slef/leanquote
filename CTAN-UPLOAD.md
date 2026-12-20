@@ -5,7 +5,7 @@ Upload page: https://ctan.org/upload. Build the archive with `./make-ctan.sh`.
 | Field | Value |
 |---|---|
 | Name of your contribution | leanquote |
-| Maintainer | Stefan Langerman; Erik D. Demaine |
+| Maintainer | Erik D. Demaine; Stefan Langerman |
 | Email | (one maintainer's address) |
 | Suggested CTAN directory | /macros/latex/contrib/leanquote |
 | License | MIT for code and documentation, Apache-2.0 for the Lean logo SVG and PDF |
